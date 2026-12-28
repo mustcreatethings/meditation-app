@@ -4,7 +4,7 @@ A personal meditation app for iPhone, published with GitHub Pages from `main`.
 
 - [Be Well](https://mustcreatethings.github.io/meditation-app/): the app. Open it in Safari, then Share, Add to Home Screen. Code is in `app/`, and `sw.js` keeps it on the phone for offline use.
 - [Audio test](https://mustcreatethings.github.io/meditation-app/audio-test/): checks whether sound keeps playing with the phone locked. Steps are in [audio-test/README.md](audio-test/README.md).
-- [Sounds](https://mustcreatethings.github.io/meditation-app/sounds/): six background tracks with binaural tones, twelve voices, and six versions each of Onyx and Heart. Sources are in [sounds/CREDITS.md](sounds/CREDITS.md).
+- [Sounds](https://mustcreatethings.github.io/meditation-app/sounds/): six background tracks with binaural tones, and twenty voices to compare. Sources are in [sounds/CREDITS.md](sounds/CREDITS.md).
 
 ## Changing the app
 

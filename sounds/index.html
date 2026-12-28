@@ -19,6 +19,7 @@ body{margin:0;background:#2a3128;color:#f6f3e8;font:300 18px/1.5 Nunito,system-u
 main{max-width:30rem;margin:auto}
 h1,h2{font-family:Shippori,serif;font-weight:400;margin:0 0 6px;line-height:1.25}
 h1{font-size:34px}h2{font-size:23px}h3{font:500 18px Nunito,system-ui,sans-serif;margin:16px 0 8px}
+.was{color:#c9ccb4;font-weight:400;font-size:15px}
 .track{display:flex;align-items:center;gap:10px;padding:8px 0}.track div{flex:1;min-width:0}.track b{font-weight:500;display:block}.track div span{display:block;color:#c9ccb4;font-weight:400;font-size:16px;line-height:1.3}
 .track button{padding:0 16px}.track button[aria-pressed=true],.track button.on{background:#dcc89e;border-color:#dcc89e;color:#2a2f27}
 p{margin:0 0 14px}
@@ -63,18 +64,10 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.5 Nunito,system-
 </section>
 
 <section>
-<h2>Dial in Onyx and Heart</h2>
-<p>Six versions of each. Each one changes one thing from the plain voice in the list below, except the last, which blends them.</p>
-<h3>Onyx</h3><div id="voices-onyx"></div>
-<h3>Heart</h3><div id="voices-heart"></div>
-</section>
-
-<section>
-<h2>All twelve voices</h2>
-<p>Twelve American voices read the same two parts of the opening. Tap Keep on the ones you like.</p>
-<h3>Male</h3><div id="voices-m"></div>
-<h3>Female</h3><div id="voices-f"></div>
-<h3 id="pl">Pause between the two parts</h3>
+<h2>Voices</h2>
+<p>All of them read the same lines. The new men and women come from a newer voice engine. The line under each name is the description it was given, so trust your ear over the words. Tap Keep on the ones that sound like a meditation teacher.</p>
+<div id="people"></div>
+<h3 id="pl">Pause between parts, in the app</h3>
 <div class="row" role="radiogroup" aria-labelledby="pl" id="pause"></div>
 </section>
 
@@ -121,30 +114,29 @@ const TONES = {
   pulsed:  { name: 'Layered with a pulse', note: 'The same, with a soft pulse added in both ears so the beat is easier to hear.', pairs: [[90, 94], [135, 139], [180, 184]], amp: .09, pulse: [4, .45] },
   none:    { name: 'No tone', note: 'Voice and rain only.', pairs: [], amp: 0 }
 };
+const GROUPS = { yours: 'The ones you kept, reworked', men: 'New men', women: 'New women' };
 const VOICES = {
-  onyx: { name: 'Onyx', note: 'The lowest', set: 'm' },
-  adam: { name: 'Adam', note: '', set: 'm' },
-  michael: { name: 'Michael', note: '', set: 'm' },
-  eric: { name: 'Eric', note: '', set: 'm' },
-  puck: { name: 'Puck', note: '', set: 'm' },
-  fenrir: { name: 'Fenrir', note: '', set: 'm' },
-  heart: { name: 'Heart', note: 'Lower and calmer than before', set: 'f' },
-  kore: { name: 'Kore', note: '', set: 'f' },
-  aoede: { name: 'Aoede', note: '', set: 'f' },
-  nova: { name: 'Nova', note: '', set: 'f' },
-  bella: { name: 'Bella', note: '', set: 'f' },
-  sarah: { name: 'Sarah', note: '', set: 'f' }
+  'onyx-deeper':        { name: 'Onyx, deeper', note: 'You kept this one. Unchanged', set: 'yours' },
+  'onyx-moving':        { name: 'Onyx, more movement', note: 'You kept this one. Unchanged', set: 'yours' },
+  'r6-onyx':            { name: 'Onyx, deeper with more movement', note: 'New: your two picks combined', set: 'yours' },
+  'r6-heart':           { name: 'Heart, settled', note: 'Lower and calmer. Phrases now end low', set: 'yours' },
+  'r6-nova':            { name: 'Nova, settled', note: 'Lower, calmer, a little slower', set: 'yours' },
+  'r6-juniper':         { name: 'Juniper, settled', was: 'was Sarah', note: 'Lower, calmer, a little slower', set: 'yours' },
+  'r6-river':           { name: 'River, deeper with more movement', was: 'was Puck', note: 'Lower, with more chest', set: 'yours' },
+  'r6-cedar':           { name: 'Cedar, settled', was: 'was Michael', note: 'Deeper, and phrases end low', set: 'yours' },
+  'r6-new-ash': { name: 'Ash', note: 'Deep and warm, slightly weathered', set: 'men' },
+  'r6-new-flint': { name: 'Flint', note: 'Low and gravelly, older', set: 'men' },
+  'r6-new-cypress': { name: 'Cypress', note: 'Soft, warm, a little lighter', set: 'men' },
+  'r6-new-canyon': { name: 'Canyon', note: 'Black American man in his fifties. Deep, warm, resonant', set: 'men' },
+  'r6-new-moss': { name: 'Moss', note: 'Black American man in his forties. Soft and quiet', set: 'men' },
+  'r6-new-tide': { name: 'Tide', note: 'Calm, smooth, rounded', set: 'men' },
+  'r6-new-sage': { name: 'Sage', note: 'Low, warm, grounded', set: 'women' },
+  'r6-new-willow': { name: 'Willow', note: 'Gentle, slightly husky, older', set: 'women' },
+  'r6-new-fern': { name: 'Fern', note: 'Soft and rounded', set: 'women' },
+  'r6-new-wren': { name: 'Wren', note: 'Black American woman in her fifties. Rich, warm, low', set: 'women' },
+  'r6-new-indigo': { name: 'Indigo', note: 'Black American woman in her forties. Soft and smooth', set: 'women' },
+  'r6-new-marigold': { name: 'Marigold', note: 'Dark and velvety', set: 'women' },
 };
-const VERSIONS = {
-  'slower':   ['Slower', 'Slower words and longer pauses'],
-  'breath':   ['More breath', 'More air, less crisp'],
-  'deeper':   ['Deeper', 'Lower, with more chest'],
-  'steady':   ['Calmer pitch', 'Less rise and fall'],
-  'moving':   ['More movement', 'More rise and fall, a little faster'],
-  'all-soft': ['Soft blend', 'Some of everything: slower, deeper, more breath, calmer']
-};
-for (const [id, name] of [['onyx', 'Onyx'], ['heart', 'Heart']])
-  for (const v in VERSIONS) VOICES[id + '-' + v] = { name: name + ', ' + VERSIONS[v][0].toLowerCase(), label: VERSIONS[v][0], note: VERSIONS[v][1], set: id };
 const PAUSES = { 3: '3 s', 5: '5 s', 8: '8 s', 12: '12 s' }, RAIN = { 0: 'Off', 0.15: 'Soft', 0.35: 'As before' }, SCREEN = { off: 'Lock as usual', on: 'Keep it on' };
 const pick = { pause: '8', tone: 'deep', rain: '0.15', screen: 'off' };
 // Tones sit away from the pitches in their background, so the two don't beat against each other.
@@ -264,7 +256,7 @@ function marks() {
     k.textContent = has ? 'Kept' : 'Keep'; k.setAttribute('aria-pressed', has);
   }
 }
-const loadVoice = v => load(v, [1, 2].map(i => `voices/${v}-${i}.mp3`));
+const loadVoice = v => load(v, [`voices/${v}-1.mp3`]);
 
 function freshUrl(pcm) { if (url) URL.revokeObjectURL(url); return url = URL.createObjectURL(wav(pcm)); }
 function begin(kind, pcm, text) {
@@ -335,10 +327,14 @@ try {
   for (const k in sets) if (old[k] in sets[k]) pick[k] = old[k];
   if (Array.isArray(old.kept)) kept = old.kept.map(k => k in TRACKS ? 'track ' + k : k).filter(k => ROWS.includes(k));
 } catch (e) {}
+for (const id in GROUPS) {
+  const h = document.createElement('h3'), box = document.createElement('div');
+  h.textContent = GROUPS[id]; box.id = 'voices-' + id; $('people').append(h, box);
+}
 for (const row of ROWS) {
   const [kind, id] = row.split(' '), o = (kind === 'track' ? TRACKS : VOICES)[id], key = kind + '-' + id;
   const el = document.createElement('div'), d = document.createElement('div'), b = document.createElement('b'), n = document.createElement('span'), p = document.createElement('button'), k = document.createElement('button');
-  el.className = 'track'; b.textContent = o.label || o.name; n.textContent = o.note; d.append(b, n); p.id = 'p-' + key; k.id = 'k-' + key; k.setAttribute('aria-label', 'Keep ' + o.name);
+  el.className = 'track'; b.textContent = o.name; if (o.was) { const w = document.createElement('small'); w.className = 'was'; w.textContent = ' ' + o.was; b.append(w); } n.textContent = o.note; d.append(b, n); p.id = 'p-' + key; k.id = 'k-' + key; k.setAttribute('aria-label', 'Keep ' + o.name);
   p.onclick = () => playRow(row);
   k.onclick = () => { kept = kept.includes(row) ? kept.filter(x => x !== row) : [...kept, row]; marks(); show(); };
   el.append(d, p, k); $(kind === 'track' ? 'tracks' : 'voices-' + o.set).append(el);
