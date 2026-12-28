@@ -18,7 +18,9 @@ body{margin:0;background:#2a3128;color:#f6f3e8;font:300 18px/1.5 Nunito,system-u
  padding:calc(env(safe-area-inset-top) + 28px) 22px calc(env(safe-area-inset-bottom) + 130px)}
 main{max-width:30rem;margin:auto}
 h1,h2{font-family:Shippori,serif;font-weight:400;margin:0 0 6px;line-height:1.25}
-h1{font-size:34px}h2{font-size:23px}
+h1{font-size:34px}h2{font-size:23px}h3{font:500 18px Nunito,system-ui,sans-serif;margin:16px 0 8px}
+.track{display:flex;align-items:center;gap:10px;padding:8px 0}.track div{flex:1;min-width:0}.track b{font-weight:500;display:block}.track div span{display:block;color:#c9ccb4;font-weight:400;font-size:16px;line-height:1.3}
+.track button{padding:0 16px}.track button[aria-pressed=true],.track button.on{background:#dcc89e;border-color:#dcc89e;color:#2a2f27}
 p{margin:0 0 14px}
 section{padding:24px 0 6px}
 fieldset{border:0;margin:0;padding:0}
@@ -47,7 +49,23 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.5 Nunito,system-
 <body>
 <main>
 <h1>Sounds</h1>
-<p>Pick a voice and a tone, then play. Use earbuds, one in each ear. Changing a choice restarts the sound.</p>
+<p>Use earbuds, one in each ear. The beat comes from the difference between them.</p>
+
+<section>
+<h2>Collection</h2>
+<p>Nine tracks, five minutes each. Tap Keep on the ones you like.</p>
+<div id="tracks"></div>
+<h3 id="ll">Tone</h3>
+<div class="row" role="radiogroup" aria-labelledby="ll" id="level"></div>
+<h3 id="bl">Beat</h3>
+<div class="row" role="radiogroup" aria-labelledby="bl" id="beat"></div>
+<p>Clearer adds a soft pulse in both ears. Ears only is the plain binaural effect, which is fainter.</p>
+</section>
+
+<section>
+<h2>Try a voice</h2>
+<p>Pick a voice and what plays under it, then tap Play at the bottom.</p>
+</section>
 
 <section><fieldset><legend><h2>Voice</h2></legend><div id="voices"></div></fieldset></section>
 
@@ -98,13 +116,28 @@ const TONES = {
   none:    { name: 'No tone', note: 'Voice and rain only.', pairs: [], amp: 0 }
 };
 const VOICES = {
-  onyx:   { name: 'Onyx', note: 'The lowest. American, male.' },
-  blend:  { name: 'Onyx and Nicole', note: 'A blend. Low, with some breath in it.' },
-  lewis:  { name: 'Lewis', note: 'Low. British, male.' },
-  nicole: { name: 'Nicole', note: 'The softest, close to a whisper. American, female.' }
+  onyx:    { name: 'Onyx', note: 'The lowest. American, male.' },
+  michael: { name: 'Michael', note: 'A little higher. American, male.' },
+  lewis:   { name: 'Lewis', note: 'Low, now at its natural pitch. British, male.' },
+  heart:   { name: 'Heart', note: 'The highest. American, female.' }
 };
 const PAUSES = { 3: '3 s', 5: '5 s', 8: '8 s', 12: '12 s' }, RAIN = { 0: 'Off', 0.15: 'Soft', 0.35: 'As before' }, SCREEN = { off: 'Lock as usual', on: 'Keep it on' };
 const pick = { voice: 'onyx', pause: '5', tone: 'layered', rain: '0.15', screen: 'off' };
+// Tones sit away from the pitches in their background, so the two don't beat against each other.
+const TRACKS = {
+  'rain':       { name: 'Rain', note: 'The rain from the first test', pairs: [[100, 104]] },
+  'heavy-rain': { name: 'Heavy rain', note: 'Closer, with drops', pairs: [[90, 93]] },
+  'waves':      { name: 'Slow waves', note: 'One every 9 to 13 seconds', pairs: [[84, 87]] },
+  'wind':       { name: 'Wind', note: 'Low gusts that come and go', pairs: [[96, 101]] },
+  'stream':     { name: 'Stream', note: 'Water over stones', pairs: [[110, 116]] },
+  'drone':      { name: 'Low drone', note: 'One deep, steady note', pairs: [[123, 127]] },
+  'pad':        { name: 'Warm pad', note: 'A soft chord that shifts slowly', pairs: [[135, 139]] },
+  'bowls':      { name: 'Bowls', note: 'Struck now and then, with long rings', pairs: [[98, 102]] },
+  'tones':      { name: 'Tones only', note: 'Three low pairs, nothing else', pairs: [[90, 94], [135, 139], [180, 184]] }
+};
+const LEVEL = { '0.6': 'Soft', '1.0': 'Medium', '1.6': 'Strong' }, BEAT = { clear: 'Clearer', ears: 'Ears only' };
+Object.assign(pick, { level: '1.0', beat: 'clear' });
+let kept = [], current = null, wanted = 0, bedCache = {};
 const out = new Audio(), clips = {};
 let playing = null, url = null, job = 0, rain = null, wake = null, wakeLog = [], lockReport = '';
 
@@ -155,12 +188,60 @@ async function load(key, files) {
   }));
   return clips[key] = list;
 }
+// Fetches a background and folds its last second into its first, so repeats don't show.
+async function loadBed(id) {
+  if (bedCache.id === id) return bedCache.ch;
+  let ch;
+  if (id === 'tones') ch = null;
+  else if (id === 'rain') { rain = rain || makeRain(); const x = rain.map(v => v * .35); ch = [x, x]; }
+  else {
+    const r = await fetch(`beds/${id}.mp3`); if (!r.ok) throw Error(r.status);
+    const b = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(await r.arrayBuffer());
+    const skip = 2400, fade = RATE, n = b.length - 2 * skip - fade;
+    ch = [0, 1].map(c => {
+      const x = b.getChannelData(c).slice(skip, skip + n + fade);
+      for (let i = 0; i < fade; i++) { const a = i / fade * Math.PI / 2; x[i] = x[i] * Math.sin(a) + x[n + i] * Math.cos(a); }
+      return x.subarray(0, n);
+    });
+  }
+  bedCache = { id, ch };
+  return ch;
+}
+function mixTrack(id, ch, seconds = 300) {
+  const p = TRACKS[id].pairs, hz = p[0][1] - p[0][0];
+  const t = secondOfTone({ pairs: p, amp: (p.length > 1 ? .065 : .11) * +pick.level, pulse: pick.beat === 'clear' ? [hz, .5] : null });
+  const n = seconds * RATE, pcm = new Int16Array(n * 2), fade = RATE * 3;
+  for (let i = 0; i < n; i++) {
+    const g = Math.min(1, i / fade, (n - 1 - i) / fade) * 32767;
+    for (let c = 0; c < 2; c++) pcm[2 * i + c] = Math.max(-1, Math.min(1, t[c][i % RATE] + (ch ? ch[c][i % ch[c].length] : 0))) * g;
+  }
+  return pcm;
+}
+async function playTrack(id) {
+  if (current === id) { wanted++; halt(); current = null; marks(); return; }
+  const mine = ++wanted; halt(); current = id; marks();
+  // iPhone only allows sound that starts from a tap. Playing a moment of silence now keeps that permission while the file loads.
+  if (bedCache.id !== id) { out.src = url = freshUrl(new Int16Array(4800)); out.play().catch(() => {}); $('say').textContent = 'Loading ' + TRACKS[id].name.toLowerCase() + '…'; }
+  try {
+    const ch = await loadBed(id);
+    if (mine !== wanted) return;
+    begin('track', mixTrack(id, ch), TRACKS[id].name); current = id; marks();
+  } catch (e) { if (mine === wanted) { current = null; marks(); $('say').textContent = 'Could not load it. Check the connection and try again.'; } }
+}
+function marks() {
+  for (const id in TRACKS) {
+    const on = current === id, b = $('t-' + id), k = $('k-' + id), has = kept.includes(id);
+    b.textContent = on ? 'Stop' : 'Play'; b.className = on ? 'on' : ''; b.setAttribute('aria-label', (on ? 'Stop ' : 'Play ') + TRACKS[id].name);
+    k.textContent = has ? 'Kept' : 'Keep'; k.setAttribute('aria-pressed', has);
+  }
+}
 const loadVoice = v => load(v, [1, 2, 3, 4, 5].map(i => `voices/${v}-${i}.mp3`));
 
+function freshUrl(pcm) { if (url) URL.revokeObjectURL(url); return url = URL.createObjectURL(wav(pcm)); }
 function begin(kind, pcm, text) {
   halt();
-  if (url) URL.revokeObjectURL(url);
-  url = URL.createObjectURL(wav(pcm));
+  if (kind !== 'track') { wanted++; current = null; marks(); }
+  freshUrl(pcm);
   playing = { kind, t0: Date.now(), hidden: 0, hiddenAt: null, max: 0, events: [] };
   out.src = url;
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: text });
@@ -170,7 +251,7 @@ function begin(kind, pcm, text) {
 }
 function halt() {
   if (!playing) return;
-  const p = playing; playing = null;
+  const p = playing; playing = null; current = null; marks();
   if (p.hiddenAt) p.hidden += Date.now() - p.hiddenAt;
   out.pause(); releaseScreen(); $('dark').classList.remove('on');
   $('play').textContent = 'Play'; $('say').textContent = 'Ready';
@@ -201,11 +282,12 @@ function note(s) { if (wakeLog[wakeLog.length - 1] !== s) wakeLog.push(s); show(
 
 function show() {
   $('picks').textContent = [
+    'Kept: ' + (kept.length ? kept.map(k => TRACKS[k].name).join(', ') : 'none yet'), 'Collection tone: ' + LEVEL[pick.level] + ', beat: ' + BEAT[pick.beat],
     'Voice: ' + VOICES[pick.voice].name, 'Pause: ' + pick.pause + ' s', 'Tone: ' + TONES[pick.tone].name, 'Rain: ' + RAIN[pick.rain],
     'Screen: ' + SCREEN[pick.screen] + (wakeLog.length ? ' (' + wakeLog.join(', ') + ')' : ''),
     lockReport, (navigator.standalone ? 'Home Screen' : 'Browser') + ', ' + (navigator.userAgent.match(/OS [\d_]+|Version\/[\d.]+/g) || ['unknown']).join(', ')
   ].filter(Boolean).join('\n');
-  try { localStorage.setItem('sounds-picks', JSON.stringify(pick)); } catch (e) {}
+  try { localStorage.setItem('sounds-picks', JSON.stringify({ ...pick, kept })); } catch (e) {}
 }
 async function voiceReady() {
   const mine = ++job;
@@ -218,6 +300,7 @@ async function voiceReady() {
 async function changed(name) {
   show();
   if (name === 'screen') return;
+  if (name === 'level' || name === 'beat') { const id = current; if (playing && playing.kind === 'track' && bedCache.id === id) { begin('track', mixTrack(id, bedCache.ch), TRACKS[id].name); current = id; marks(); } return; }
   const was = playing && playing.kind === 'opening';
   if (name === 'voice') { if (was) halt(); if (!await voiceReady()) return; }
   if (was) playOpening();
@@ -234,9 +317,19 @@ function options(box, name, set, full) {
 }
 
 try {
-  const old = JSON.parse(localStorage.getItem('sounds-picks') || '{}'), sets = { voice: VOICES, pause: PAUSES, tone: TONES, rain: RAIN, screen: SCREEN };
+  const old = JSON.parse(localStorage.getItem('sounds-picks') || '{}'), sets = { voice: VOICES, pause: PAUSES, tone: TONES, rain: RAIN, screen: SCREEN, level: LEVEL, beat: BEAT };
   for (const k in sets) if (old[k] in sets[k]) pick[k] = old[k];
+  if (Array.isArray(old.kept)) kept = old.kept.filter(k => k in TRACKS);
 } catch (e) {}
+for (const [id, o] of Object.entries(TRACKS)) {
+  const row = document.createElement('div'), d = document.createElement('div'), b = document.createElement('b'), n = document.createElement('span'), p = document.createElement('button'), k = document.createElement('button');
+  row.className = 'track'; b.textContent = o.name; n.textContent = o.note; d.append(b, n); p.id = 't-' + id; k.id = 'k-' + id; k.setAttribute('aria-label', 'Keep ' + o.name);
+  p.onclick = () => playTrack(id);
+  k.onclick = () => { kept = kept.includes(id) ? kept.filter(x => x !== id) : [...kept, id]; marks(); show(); };
+  row.append(d, p, k); $('tracks').append(row);
+}
+marks();
+options('level', 'level', LEVEL); options('beat', 'beat', BEAT);
 options('voices', 'voice', VOICES, true); options('tones', 'tone', TONES, true);
 options('pause', 'pause', PAUSES); options('rain', 'rain', RAIN); options('screen', 'screen', SCREEN);
 show(); voiceReady();
