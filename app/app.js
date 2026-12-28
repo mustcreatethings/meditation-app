@@ -23,11 +23,15 @@ function go(to) {
   if (!sit && (listening || screen() === 'start')) { listening = false; stop(); }
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   if (to === 'cal' && screen() !== 'setup' && screen() !== 'settings') { month = 0; day = store.dayKey(new Date()); }
-  stage.dataset.screen = to;
+  stage.dataset.screen = document.documentElement.dataset.screen = to;
   ({ cal: drawCalendar, setup: drawSetup, settings: drawSettings, music: drawTracks, tone: drawTone, start: mixSoon })[to]?.();
 }
 // The design is 390 by 844. A Safari tab is shorter than that, so it shrinks to fit.
-function fit() { stage.style.setProperty('--s', Math.min(innerWidth / 390, innerHeight / 844).toFixed(4)); }
+function fit() {
+  const { clientWidth: w, clientHeight: h } = document.body;
+  stage.style.setProperty('--s', Math.min(w / 390, h / 844).toFixed(4));
+  document.documentElement.classList.toggle('below-status', installed && parseFloat(getComputedStyle($('inset')).paddingTop) === 0);
+}
 
 // ---- pickers ----
 // Shift that puts the ink of a number, not its spacing box, on the center line. Values are each digit's edges in the font.
@@ -196,7 +200,7 @@ function drawCalendar() {
 function plusIcon() { const s = shape('svg', { width: 20, height: 20, viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'aria-hidden': 'true' }); s.append(shape('path', { d: 'M3.5 10H16.5M10 3.5V16.5' })); return s; }
 
 // ---- practices and theme ----
-function useTheme(name) { document.body.dataset.theme = name; $('theme').textContent = name; setTimeout(() => { document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--k0').trim(); }, 800); }
+function useTheme(name) { document.documentElement.dataset.theme = name; $('theme').textContent = name; setTimeout(() => { document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--k0').trim(); }, 800); }
 function turn(by) { const t = THEMES[(THEMES.indexOf(set.theme) + by + THEMES.length) % THEMES.length]; change({ theme: t }); useTheme(t); }
 function nameForm(p) {
   const input = el('input', { type: 'text', id: 'name', maxLength: 18, placeholder: 'What is it?', 'aria-label': 'Name of the practice', value: p ? p.name : '', autocomplete: 'off', enterKeyHint: 'done' });
@@ -347,7 +351,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---- opening ----
-fit(); addEventListener('resize', fit);
+fit(); new ResizeObserver(fit).observe(document.body); addEventListener('pageshow', fit);
 drawStones('start', 0); drawStones('sit', 0); requestAnimationFrame(frame);
 $('safari').hidden = !(iPhone && !installed);
 $('ending').inert = true;

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="Moss" data-screen="hello">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -8,15 +8,23 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Be Well">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="app/icon-180.png">
 <link rel="icon" href="app/icon-180.png">
 <link rel="stylesheet" href="app/themes.css">
 <link rel="stylesheet" href="app/style.css">
 <title>Be Well</title>
+<script>
+// Before the first paint: the saved theme, and whether this was opened from the Home Screen icon.
+{ const root = document.documentElement;
+  try { const t = JSON.parse(localStorage.getItem('be-well-records')).settings.theme; if (/^[A-Z][a-z]+$/.test(t)) root.dataset.theme = t; } catch (e) { /* first use */ }
+  if (navigator.standalone === true) root.classList.add('installed'); }
+</script>
 </head>
-<body data-theme="Moss">
+<body>
+<div id="status" aria-hidden="true"></div>
+<div id="inset" aria-hidden="true"></div>
 <div id="stage" data-screen="hello">
 
 <div class="scr start">
@@ -100,6 +108,7 @@
 
 <div id="toast" role="status"></div>
 </div>
+<div id="fade" aria-hidden="true"></div>
 <script type="module" src="app/app.js"></script>
 </body>
 </html>

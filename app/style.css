@@ -2,14 +2,23 @@
 @font-face{font-family:Shippori;src:url(fonts/shippori-medium.woff2);font-weight:500;font-display:block}
 @font-face{font-family:Shippori;src:url(fonts/shippori-semibold.woff2);font-weight:600;font-display:block}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none}
-body{position:fixed;inset:0;background:var(--pb);color:var(--text);font:300 17px/1.4 Nunito,system-ui,sans-serif;-webkit-text-size-adjust:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* An app added while the status bar was black-translucent is drawn from the top of the screen but laid out one status bar
+   short. The inset makes up the difference; it is 0 for one added since. If iOS still leaves a strip, it shows the color of
+   html, which matches whatever is at the bottom of the screen. */
+html{height:100%;margin:0;overscroll-behavior:none;background:var(--bottom)}
+html.installed{height:max(100%,min(100lvh,calc(100% + env(safe-area-inset-top))))}
+body{position:relative;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;color:var(--text);font:300 17px/1.4 Nunito,system-ui,sans-serif;-webkit-text-size-adjust:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:focus-visible,input:focus-visible,[tabindex]:focus-visible,label:focus-within{outline:2px solid currentColor;outline-offset:3px}
 button:disabled{cursor:default}
 h1{position:absolute;left:78px;right:78px;margin:0;text-align:center;font:500 28px/36px Shippori,Georgia,serif;white-space:nowrap}
 svg{display:block}
 [hidden]{display:none!important}
+/* iOS colors the status bar from a full-width fixed box at the top. This one declares the color and paints nothing. */
+#status{position:fixed;left:0;right:0;top:0;height:12px;pointer-events:none;background-color:var(--top-color);-webkit-background-clip:text;background-clip:text}
+#inset{position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top)}
+#fade{position:absolute;left:0;right:0;top:0;height:20px;pointer-events:none;background:linear-gradient(var(--top-color),transparent);display:none}
+.below-status #fade{display:block}
 
 /* The design is drawn 390 by 844. The stage scales it to the phone; backgrounds run past its edges. */
 #stage{position:absolute;top:0;left:50%;width:390px;height:844px;margin-left:-195px;transform-origin:50% 0;transform:scale(var(--s,1))}
