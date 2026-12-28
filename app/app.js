@@ -117,7 +117,7 @@ async function startSit() {
   sit = { id: 's-' + now.getTime().toString(36), day: store.dayKey(now), started: now.toISOString(), minutes, sound: o.sound, voice: o.voice, seconds: 0 };
   noteProgress(); go('sit'); showEnding(false); keepAwake();
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: 'Be Well', artist: SOUNDS[byId(SOUNDS, o.sound)].name, artwork: [{ src: new URL('icon-512.png', import.meta.url).href, sizes: '512x512', type: 'image/png' }] });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: 'Be Well', artist: SOUNDS[byId(SOUNDS, o.sound)].name, artwork: [{ src: new URL('logo-512.png', import.meta.url).href, sizes: '512x512', type: 'image/png' }] });
     // No skipping from the lock screen: one bump would jump past the check-in.
     for (const a of ['seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack']) try { navigator.mediaSession.setActionHandler(a, null); } catch (e) { /* not offered here */ }
   }
@@ -300,12 +300,16 @@ async function saveBackup() {
 }
 
 // ---- the pebble ----
-// The outline turns, bulges and drifts on speeds that never line up, so it does not visibly repeat.
-function stone([cx, cy, R, s, wob], t) {
-  const n = 40, q = [], breath = 1 + 0.018 * Math.sin(t * Math.PI / 5), turnBy = t * 0.05, x0 = cx + 7 * Math.sin(t * 0.21 + s), y0 = cy + 6 * Math.cos(t * 0.17 + s * 2);
+// The outline turns, bulges and drifts on speeds that never line up, so it does not visibly repeat. calm is 1 for the pebble that
+// holds the lettering or the number: it sways around its own shape, so the words always fit. On the sit it wanders freely.
+function stone([cx, cy, R, s, wob, calm, sx, sy], t) {
+  const n = 40, q = [], breath = 1 + 0.018 * Math.sin(t * Math.PI / 5), sway = (rate, by) => calm ? by * Math.sin(t * rate) : t * rate;
+  const turnBy = calm ? 0.16 * Math.sin(t * 0.17) : t * 0.05, drift = calm ? 3 : 7;
+  const x0 = cx + drift * Math.sin(t * 0.21 + s), y0 = cy + drift * 0.86 * Math.cos(t * 0.17 + s * 2);
   for (let i = 0; i < n; i++) {
-    const b = i / n * Math.PI * 2, a = b + turnBy, r = R * breath * (1 + wob * (0.085 * Math.sin(2 * a + s + t * 0.13) + 0.05 * Math.sin(3 * a + s * 2.3 - t * 0.19) + 0.022 * Math.sin(4 * a + s * 4.1 + t * 0.11)));
-    q.push([x0 + r * 1.05 * Math.cos(b), y0 + r * 0.95 * Math.sin(b)]);
+    const b = i / n * Math.PI * 2, a = b + turnBy;
+    const r = R * breath * (1 + wob * (0.085 * Math.sin(2 * a + s + sway(calm ? 0.23 : 0.13, 0.3)) + 0.05 * Math.sin(3 * a + s * 2.3 - sway(calm ? 0.31 : 0.19, 0.6)) + 0.022 * Math.sin(4 * a + s * 4.1 + sway(calm ? 0.27 : 0.11, 0.9))));
+    q.push([x0 + r * sx * Math.cos(b), y0 + r * sy * Math.sin(b)]);
   }
   const mid = (a, b) => ((a[0] + b[0]) / 2).toFixed(1) + ' ' + ((a[1] + b[1]) / 2).toFixed(1);
   let d = 'M' + mid(q[n - 1], q[0]);

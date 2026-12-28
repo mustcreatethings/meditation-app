@@ -45,7 +45,7 @@ svg{display:block}
 .sit>.back{background:linear-gradient(180deg,var(--n0) 0,var(--n1) calc(844px*.38),var(--n2) calc(844px*.62),var(--n3) calc(844px*.72))}
 
 .big{position:absolute;left:85px;width:220px;height:56px;border-radius:28px;background:var(--s0);color:var(--ink);font-size:20px;font-weight:500}
-.round{position:absolute;top:452px;width:52px;height:52px;border-radius:26px;background:var(--s0);color:var(--ink);display:flex;align-items:center;justify-content:center;transition:opacity .3s}
+.round{position:absolute;top:462px;width:52px;height:52px;border-radius:26px;background:var(--s0);color:var(--ink);display:flex;align-items:center;justify-content:center;transition:opacity .3s}
 .round:disabled{opacity:.35}
 .outline{width:44px;height:44px;border:1.5px solid var(--edge);border-radius:22px;display:flex;align-items:center;justify-content:center}
 .pill{height:48px;padding:0 22px;border:1.5px solid var(--edge);border-radius:24px;font-size:17px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
@@ -56,16 +56,17 @@ svg{display:block}
 .corner span{height:40px;padding:0 16px;border-radius:20px;background:var(--pt);color:var(--text);display:flex;align-items:center;font-size:16px;font-weight:500}
 .label{position:absolute;left:24px;right:24px;text-align:center;font-size:15px;line-height:20px;font-weight:400}
 .label button{height:44px;max-width:300px;margin:-12px 0;padding:0 12px;font-weight:500;text-decoration:underline;text-underline-offset:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.over-hills{color:var(--lab)}
 .note{position:absolute;left:32px;right:32px;top:756px;margin:0;text-align:center;font-size:15px;line-height:20px;font-weight:400}
 
 .wheel{position:absolute;scrollbar-width:none;cursor:grab;overscroll-behavior:contain}
 .wheel::-webkit-scrollbar{display:none}
 .wheel [data-i]{scroll-snap-align:center;flex:none}
 .wheel [data-i]>span{display:block;transform:var(--t,none);opacity:var(--o,0)}
-.time{left:65px;top:170px;width:260px;height:260px;border-radius:130px;overflow:hidden scroll;scroll-snap-type:y mandatory;padding:65px 0;color:var(--ink);-webkit-mask-image:linear-gradient(180deg,transparent 4%,#000 26%,#000 74%,transparent 96%);mask-image:linear-gradient(180deg,transparent 4%,#000 26%,#000 74%,transparent 96%)}
+.time{left:65px;top:158px;width:260px;height:260px;border-radius:130px;overflow:hidden scroll;scroll-snap-type:y mandatory;padding:65px 0;color:var(--ink);-webkit-mask-image:linear-gradient(180deg,transparent 4%,#000 26%,#000 74%,transparent 96%);mask-image:linear-gradient(180deg,transparent 4%,#000 26%,#000 74%,transparent 96%)}
 .time [data-i]{height:130px;text-align:center;font:600 104px/114px Shippori,Georgia,serif}
 .time i{position:relative;font-style:normal}
-.unit{position:absolute;left:145px;top:356px;width:100px;text-align:center;font-size:19px;line-height:26px;font-weight:500;color:var(--ink);pointer-events:none;transition:opacity .35s ease}
+.unit{position:absolute;left:145px;top:344px;width:100px;text-align:center;font-size:19px;line-height:26px;font-weight:500;color:var(--ink);pointer-events:none;transition:opacity .35s ease}
 .names{left:0;width:390px;height:48px;display:flex;overflow:scroll hidden;scroll-snap-type:x mandatory;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
 .names::before,.names::after{content:'';flex:none;width:130px}
 .names [data-i]{width:130px;text-align:center;font-size:19px;line-height:48px;font-weight:500;white-space:nowrap}

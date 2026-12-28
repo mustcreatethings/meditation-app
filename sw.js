@@ -2,11 +2,11 @@
 // To publish a change: raise VERSION here and in app/config.js. If a sound or voice file changed, raise AUDIO too.
 // /audio-test/ and /sounds/ share this web address, so this only answers for the files listed here and only
 // removes caches of its own.
-const VERSION = '9', AUDIO = '3';
+const VERSION = '10', AUDIO = '3';
 const APP = [
   './', 'manifest.webmanifest',
   'app/app.js', 'app/audio.js', 'app/config.js', 'app/store.js', 'app/style.css', 'app/themes.css',
-  'app/icon-180.png', 'app/icon-512.png',
+  'app/logo-180.png', 'app/logo-512.png',
   'app/fonts/nunito-latin.woff2', 'app/fonts/shippori-medium.woff2', 'app/fonts/shippori-semibold.woff2',
 ];
 const SOUND = [

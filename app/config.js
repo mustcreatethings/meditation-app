@@ -1,6 +1,6 @@
 // The lists that are meant to change: sounds, voices, lengths and themes.
 // To add a sound or a voice, put its files in audio/, add a line here, and add the files to ../sw.js.
-export const VERSION = '9';
+export const VERSION = '10';
 
 export const TIMES = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90];
 export const START_MINUTES = 10;
@@ -31,6 +31,6 @@ export const VOICES = [
   { id: 'bell', name: 'Bell only' },
 ];
 
-export const THEMES = ['Moss', 'Shell', 'Dusk', 'Desert', 'Reef', 'Tide'];
+export const THEMES = ['Fern', 'Sage', 'Dawn', 'Moss', 'Shell', 'Dusk', 'Desert', 'Reef', 'Tide'];
 export const MAX_PRACTICES = 4;
 export const MAX_TRACK_MINUTES = 20;
