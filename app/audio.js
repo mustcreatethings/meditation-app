@@ -184,7 +184,7 @@ function hush() {
   const { source, gain } = speaking, now = ctx.currentTime; speaking = null;
   gain.gain.setValueAtTime(1, now); gain.gain.linearRampToValueAtTime(0, now + 0.06); source.stop(now + 0.07);
 }
-function quiet() { hush(); if (ctx) ctx.suspend().catch(() => {}); }
+function quiet() { if (speaking) speaking.gain.disconnect(); hush(); if (ctx) ctx.suspend().catch(() => {}); }
 export async function trySound(o) {
   if (!hasSound(o)) { silence(); return; }
   const rate = o.sound === 'mine' ? MUSIC : PLAIN, key = loopKeyOf(o, rate);

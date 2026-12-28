@@ -159,7 +159,12 @@ function showEnding(on, held) {
 function paused() { if (sit) showEnding(true, true); }
 player.addEventListener('timeupdate', () => { if (sit && sounding() && player.currentTime - sit.seconds >= 5) { sit.seconds = Math.floor(player.currentTime); noteProgress(); } });
 player.addEventListener('pause', () => { if (sit && sounding() && !player.ended && player.currentTime > 0) { sit.seconds = Math.floor(player.currentTime); noteProgress(); paused(); } });
-player.addEventListener('playing', () => { if (sit && sounding()) showEnding(false); });
+player.addEventListener('playing', () => {
+  if (!sit || !sounding()) return;
+  // If the phone dropped the track during a call or another app, it starts again from the top. Go back to where the sit was.
+  if (player.currentTime < sit.seconds - 10) player.currentTime = sit.seconds;
+  showEnding(false);
+});
 player.addEventListener('ended', () => endSit(true));
 $('wake').onclick = () => { if (player.paused && sounding()) paused(); else showEnding(!$('ending').classList.contains('on')); };
 $('end').onclick = () => endSit(false);
