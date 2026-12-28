@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#2a3128">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sounds">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Sounds</title>
+<style>
+@font-face{font-family:Nunito;src:url(nunito-latin.woff2);font-weight:200 900;font-display:swap}
+@font-face{font-family:Shippori;src:url(shippori-mincho-latin.woff2);font-display:swap}
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#2a3128;color:#f6f3e8;font:300 18px/1.5 Nunito,system-ui,sans-serif;
+ padding:calc(env(safe-area-inset-top) + 28px) 22px calc(env(safe-area-inset-bottom) + 130px)}
+main{max-width:30rem;margin:auto}
+h1,h2{font-family:Shippori,serif;font-weight:400;margin:0 0 6px;line-height:1.25}
+h1{font-size:34px}h2{font-size:23px}
+p{margin:0 0 14px}
+section{padding:24px 0 6px}
+fieldset{border:0;margin:0;padding:0}
+legend{padding:0}
+label.opt{display:flex;gap:14px;align-items:center;min-height:52px;padding:8px 0;cursor:pointer}
+label.opt input{appearance:none;-webkit-appearance:none;flex:none;width:26px;height:26px;margin:0;border:1.5px solid #9aa58c;border-radius:50%}
+label.opt input:checked{background:radial-gradient(#dcc89e 0 45%,transparent 50%);border-color:#dcc89e}
+label.opt b{font-weight:500;display:block}
+label.opt span span{color:#c9ccb4;font-weight:400;font-size:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+.row label{position:relative}
+.row input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0}
+.row span,button{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border:1.5px solid #9aa58c;border-radius:23px;font:500 17px Nunito,system-ui,sans-serif;color:inherit;background:none}
+.row input:checked+span{background:#dcc89e;border-color:#dcc89e;color:#2a2f27}
+input:focus-visible,input:focus-visible+span,button:focus-visible{outline:3px solid #f6e8c4;outline-offset:3px}
+button:disabled{opacity:.5}
+#bar{position:fixed;left:0;right:0;bottom:0;background:#1c221b;padding:14px 22px calc(env(safe-area-inset-bottom) + 14px)}
+#bar div{max-width:30rem;margin:auto;display:flex;gap:16px;align-items:center}
+#play{background:#dcc89e;border-color:#dcc89e;color:#2a2f27;min-width:104px;justify-content:center}
+#say{font-weight:400;font-size:16px;line-height:1.35}
+#dark{position:fixed;inset:0;background:#000;border:0;border-radius:0;width:100%;height:100%;display:none;align-items:center;justify-content:center;color:#4f5549;font-weight:400;z-index:2}
+#dark.on{display:flex}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.5 Nunito,system-ui,sans-serif;background:#1c221b;padding:14px;border-radius:14px;margin:0 0 14px;-webkit-user-select:text;user-select:text}
+</style>
+</head>
+<body>
+<main>
+<h1>Sounds</h1>
+<p>Pick a voice and a tone, then play. Use earbuds, one in each ear. Changing a choice restarts the sound.</p>
+
+<section><fieldset><legend><h2>Voice</h2></legend><div id="voices"></div></fieldset></section>
+
+<section><h2 id="pl">Pause between parts</h2>
+<div class="row" role="radiogroup" aria-labelledby="pl" id="pause"></div></section>
+
+<section><fieldset><legend><h2>Binaural tone</h2></legend><div id="tones"></div></fieldset></section>
+
+<section><h2 id="rl">Rain</h2>
+<div class="row" role="radiogroup" aria-labelledby="rl" id="rain"></div></section>
+
+<section>
+<h2>Check your ears</h2>
+<p>Plays the left tone, then the right, then both. With both, you should hear a slow wobble that neither has alone. If each tone comes through both earbuds, turn off Mono Audio in iPhone Settings, Accessibility, Audio.</p>
+<div class="row"><button id="ears">Check left and right</button></div>
+</section>
+
+<section>
+<h2>Screen</h2>
+<p>Keeps the phone from going to sleep and turns the page black while sound plays. Uses more battery than locking it.</p>
+<div class="row" role="radiogroup" aria-label="Screen" id="screen"></div>
+</section>
+
+<section>
+<h2>Locked check</h2>
+<p>75 seconds. Lock the phone as soon as it starts. You should hear One, Two, Three and Four, about 20 seconds apart.</p>
+<div class="row"><button id="lock">Start locked check</button></div>
+</section>
+
+<section>
+<h2>Your picks</h2>
+<pre id="picks"></pre>
+<div class="row"><button id="copy">Copy picks</button></div>
+</section>
+</main>
+
+<div id="bar"><div><button id="play" disabled>Play</button><span id="say" role="status">Loading the voice…</span></div></div>
+<button id="dark">Tap to bring the page back</button>
+
+<script>
+const RATE = 24000, BED = 30, VOICE_LEVEL = 2.5, $ = id => document.getElementById(id);
+// Every frequency is a whole number, so one second of tone repeats without a join.
+const TONES = {
+  low:     { name: 'Low', note: '120 Hz left, 126 Hz right. Wobbles 6 times a second.', pairs: [[120, 126]], amp: .15 },
+  deep:    { name: 'Deep and slow', note: '90 Hz left, 93 Hz right. Wobbles 3 times a second.', pairs: [[90, 93]], amp: .2 },
+  layered: { name: 'Layered', note: 'Three low pairs together. Wobbles 4 times a second.', pairs: [[90, 94], [135, 139], [180, 184]], amp: .08 },
+  pulsed:  { name: 'Layered with a pulse', note: 'The same, with a soft pulse added in both ears so the beat is easier to hear.', pairs: [[90, 94], [135, 139], [180, 184]], amp: .09, pulse: [4, .45] },
+  none:    { name: 'No tone', note: 'Voice and rain only.', pairs: [], amp: 0 }
+};
+const VOICES = {
+  onyx:   { name: 'Onyx', note: 'The lowest. American, male.' },
+  blend:  { name: 'Onyx and Nicole', note: 'A blend. Low, with some breath in it.' },
+  lewis:  { name: 'Lewis', note: 'Low. British, male.' },
+  nicole: { name: 'Nicole', note: 'The softest, close to a whisper. American, female.' }
+};
+const PAUSES = { 3: '3 s', 5: '5 s', 8: '8 s', 12: '12 s' }, RAIN = { 0: 'Off', 0.15: 'Soft', 0.35: 'As before' }, SCREEN = { off: 'Lock as usual', on: 'Keep it on' };
+const pick = { voice: 'onyx', pause: '5', tone: 'layered', rain: '0.15', screen: 'off' };
+const out = new Audio(), clips = {};
+let playing = null, url = null, job = 0, rain = null, wake = null, wakeLog = [], lockReport = '';
+
+function secondOfTone(t) {
+  const s = [new Float32Array(RATE), new Float32Array(RATE)];
+  for (let i = 0; i < RATE; i++) for (let ch = 0; ch < 2; ch++) {
+    let v = 0;
+    for (const p of t.pairs) v += Math.sin(2 * Math.PI * p[ch] * i / RATE);
+    if (t.pulse) v *= 1 - t.pulse[1] * (.5 + .5 * Math.cos(2 * Math.PI * t.pulse[0] * i / RATE));
+    s[ch][i] = v * t.amp;
+  }
+  return s;
+}
+// The same rain as the first test, crossfaded into its own start so it loops cleanly.
+function makeRain() {
+  const n = RATE * BED, fade = RATE * 4, a = new Float32Array(n + fade);
+  let low = 0;
+  for (let i = 0; i < a.length; i++) { low += .03 * (Math.random() * 2 - 1 - low); a[i] = low; }
+  for (let i = 0; i < fade; i++) { const t = i / fade * Math.PI / 2; a[i] = a[i] * Math.sin(t) + a[n + i] * Math.cos(t); }
+  return a.subarray(0, n);
+}
+// Mixes everything into one stereo track. placed: [{ clip, at }] with at in seconds.
+function mix(seconds, tone, rainLevel, placed) {
+  const n = Math.round(seconds * RATE), pcm = new Int16Array(n * 2), t = secondOfTone(tone), v = new Float32Array(n);
+  rain = rain || makeRain();
+  for (const p of placed) { const o = Math.round(p.at * RATE); for (let i = 0; i < p.clip.length && o + i < n; i++) v[o + i] += p.clip[i] * VOICE_LEVEL; }
+  const fade = RATE * 3;
+  for (let i = 0; i < n; i++) {
+    const g = Math.min(1, i / fade, (n - 1 - i) / fade), bed = rain[i % rain.length] * rainLevel;
+    for (let ch = 0; ch < 2; ch++) pcm[2 * i + ch] = Math.max(-1, Math.min(1, (t[ch][i % RATE] + bed) * g + v[i])) * 32767;
+  }
+  return pcm;
+}
+function wav(pcm) {
+  const h = new DataView(new ArrayBuffer(44)), text = (o, s) => [...s].forEach((c, i) => h.setUint8(o + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); h.setUint32(4, 36 + pcm.byteLength, true); text(8, 'WAVEfmt ');
+  h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 2, true);
+  h.setUint32(24, RATE, true); h.setUint32(28, RATE * 4, true); h.setUint16(32, 4, true); h.setUint16(34, 16, true);
+  text(36, 'data'); h.setUint32(40, pcm.byteLength, true);
+  return new Blob([h, pcm], { type: 'audio/wav' });
+}
+async function load(key, files) {
+  if (clips[key]) return clips[key];
+  const ctx = new OfflineAudioContext(1, 1, RATE);
+  const list = await Promise.all(files.map(async f => {
+    const r = await fetch(f); if (!r.ok) throw Error(f + ' ' + r.status);
+    return (await ctx.decodeAudioData(await r.arrayBuffer())).getChannelData(0);
+  }));
+  return clips[key] = list;
+}
+const loadVoice = v => load(v, [1, 2, 3, 4, 5].map(i => `voices/${v}-${i}.mp3`));
+
+function begin(kind, pcm, text) {
+  halt();
+  if (url) URL.revokeObjectURL(url);
+  url = URL.createObjectURL(wav(pcm));
+  playing = { kind, t0: Date.now(), hidden: 0, hiddenAt: null, max: 0, events: [] };
+  out.src = url;
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: text });
+  out.play().catch(e => { halt(); $('say').textContent = 'Could not play: ' + e.name + '. Tap Play again.'; });
+  $('play').textContent = 'Stop'; $('say').textContent = text;
+  if (pick.screen === 'on' && kind !== 'ears') { $('dark').classList.add('on'); holdScreen(); }
+}
+function halt() {
+  if (!playing) return;
+  const p = playing; playing = null;
+  if (p.hiddenAt) p.hidden += Date.now() - p.hiddenAt;
+  out.pause(); releaseScreen(); $('dark').classList.remove('on');
+  $('play').textContent = 'Play'; $('say').textContent = 'Ready';
+  if (p.kind === 'lock') {
+    lockReport = `Locked check: ${Math.round(p.max)} of 75 s played, phone locked or page hidden for ${Math.round(p.hidden / 1000)} s, ` +
+      `clock ${Math.round((Date.now() - p.t0) / 1000)} s, ${p.events.length ? p.events.join(', ') : 'no interruptions'}`;
+  }
+  show();
+}
+function playOpening() {
+  const list = clips[pick.voice]; if (!list) return;
+  let at = 5; const placed = [];
+  for (const clip of list) { placed.push({ clip, at }); at += clip.length / RATE + +pick.pause; }
+  begin('opening', mix(at - +pick.pause + 12, TONES[pick.tone], +pick.rain, placed), VOICES[pick.voice].name + ', ' + TONES[pick.tone].name.toLowerCase());
+}
+
+async function holdScreen() {
+  if (!('wakeLock' in navigator)) { note('not supported'); return; }
+  try {
+    const w = await navigator.wakeLock.request('screen');
+    if (!playing) { w.release(); return; }
+    wake = w; note('granted');
+    w.addEventListener('release', () => { if (wake === w) { wake = null; note('lost'); } });
+  } catch (e) { note('refused, ' + e.name); }
+}
+function releaseScreen() { const w = wake; wake = null; if (w) w.release(); }
+function note(s) { if (wakeLog[wakeLog.length - 1] !== s) wakeLog.push(s); show(); }
+
+function show() {
+  $('picks').textContent = [
+    'Voice: ' + VOICES[pick.voice].name, 'Pause: ' + pick.pause + ' s', 'Tone: ' + TONES[pick.tone].name, 'Rain: ' + RAIN[pick.rain],
+    'Screen: ' + SCREEN[pick.screen] + (wakeLog.length ? ' (' + wakeLog.join(', ') + ')' : ''),
+    lockReport, (navigator.standalone ? 'Home Screen' : 'Browser') + ', ' + (navigator.userAgent.match(/OS [\d_]+|Version\/[\d.]+/g) || ['unknown']).join(', ')
+  ].filter(Boolean).join('\n');
+  try { localStorage.setItem('sounds-picks', JSON.stringify(pick)); } catch (e) {}
+}
+async function voiceReady() {
+  const mine = ++job;
+  $('play').disabled = true; $('say').textContent = 'Loading the voice…';
+  try { await loadVoice(pick.voice); } catch (e) { if (mine === job) $('say').textContent = 'Could not load the voice. Check the connection and pick it again.'; return false; }
+  if (mine !== job) return false;
+  $('play').disabled = false; if (!playing) $('say').textContent = 'Ready';
+  return true;
+}
+async function changed(name) {
+  show();
+  if (name === 'screen') return;
+  const was = playing && playing.kind === 'opening';
+  if (name === 'voice') { if (was) halt(); if (!await voiceReady()) return; }
+  if (was) playOpening();
+}
+function options(box, name, set, full) {
+  for (const [k, o] of Object.entries(set)) {
+    const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span');
+    i.type = 'radio'; i.name = name; i.value = k; i.checked = pick[name] === k;
+    i.onchange = () => { pick[name] = k; changed(name); };
+    if (full) { l.className = 'opt'; const b = document.createElement('b'), d = document.createElement('span'); b.textContent = o.name; d.textContent = o.note; s.append(b, d); }
+    else s.textContent = o;
+    l.append(i, s); $(box).append(l);
+  }
+}
+
+try {
+  const old = JSON.parse(localStorage.getItem('sounds-picks') || '{}'), sets = { voice: VOICES, pause: PAUSES, tone: TONES, rain: RAIN, screen: SCREEN };
+  for (const k in sets) if (old[k] in sets[k]) pick[k] = old[k];
+} catch (e) {}
+options('voices', 'voice', VOICES, true); options('tones', 'tone', TONES, true);
+options('pause', 'pause', PAUSES); options('rain', 'rain', RAIN); options('screen', 'screen', SCREEN);
+show(); voiceReady();
+load('cues', [1, 2, 3, 4].map(i => `cues/${i}.mp3`)).catch(() => { $('lock').disabled = true; });
+
+$('play').onclick = () => playing ? halt() : playOpening();
+$('dark').onclick = () => $('dark').classList.remove('on');
+$('lock').onclick = () => {
+  if (!clips.cues) return;
+  begin('lock', mix(75, TONES[pick.tone], +pick.rain, clips.cues.map((clip, i) => ({ clip, at: 5 + 20 * i }))), 'Locked check. Lock the phone now.');
+};
+$('ears').onclick = () => {
+  const t = TONES[pick.tone].pairs.length ? TONES[pick.tone] : TONES.low, s = secondOfTone({ pairs: t.pairs, amp: t.amp }), pcm = new Int16Array(RATE * 13 * 2);
+  const part = (from, len, ch) => { for (let i = 0; i < len * RATE; i++) pcm[2 * (from * RATE + i) + ch] = s[ch][i % RATE] * 32767 * Math.min(1, i / 2400, (len * RATE - i) / 2400); };
+  part(0, 3, 0); part(4, 3, 1); part(8, 5, 0); part(8, 5, 1);
+  begin('ears', pcm, 'Left, then right, then both');
+};
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('picks').textContent); $('copy').textContent = 'Copied'; } catch (e) { $('copy').textContent = 'Select the text to copy'; }
+  setTimeout(() => $('copy').textContent = 'Copy picks', 2000);
+};
+out.addEventListener('timeupdate', () => { if (playing) playing.max = Math.max(playing.max, out.currentTime); });
+out.addEventListener('ended', () => { if (playing) playing.max = out.duration; halt(); });
+out.addEventListener('pause', () => { if (playing && !out.ended) playing.events.push('paused at ' + Math.round(out.currentTime) + ' s'); });
+out.addEventListener('stalled', () => { if (playing) playing.events.push('stalled at ' + Math.round(out.currentTime) + ' s'); });
+document.addEventListener('visibilitychange', () => {
+  if (!playing) return;
+  if (document.hidden) playing.hiddenAt = Date.now();
+  else { if (playing.hiddenAt) { playing.hidden += Date.now() - playing.hiddenAt; playing.hiddenAt = null; } if (pick.screen === 'on' && !wake && playing.kind !== 'ears') holdScreen(); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,2 @@
+Nunito and Shippori Mincho are used under the SIL Open Font License 1.1 (https://openfontlicense.org). Both files are cut down to basic Latin.
+Full license texts: OFL-Nunito.txt and OFL-Shippori-Mincho.txt.
