@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#16302f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Audio test">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Audio test</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#16302f;color:#ece2c8;font:17px/1.45 -apple-system,system-ui,sans-serif;
+ padding:calc(env(safe-area-inset-top) + 24px) 20px calc(env(safe-area-inset-bottom) + 32px)}
+main{max-width:30rem;margin:auto}
+h1{font-size:28px;margin:0 0 4px}h2{font-size:19px;margin:0 0 4px}
+p{margin:0 0 12px}.dim{color:#b3beb0}
+section{border-top:1px solid #3b5654;padding:20px 0}
+button{font:600 17px/1 inherit;font-family:inherit;min-height:48px;padding:0 20px;border-radius:24px;border:1px solid #ece2c8;background:none;color:inherit;margin:0 8px 8px 0}
+button.main{background:#ece2c8;color:#16302f}
+button:disabled{opacity:.4}
+button:focus-visible{outline:3px solid #8fd0c4;outline-offset:2px}
+#clock{font-size:44px;font-variant-numeric:tabular-nums;margin:0}
+pre{white-space:pre-wrap;font:14px/1.5 ui-monospace,Menlo,monospace;background:#0f2423;padding:12px;border-radius:8px;user-select:text;-webkit-user-select:text}
+</style>
+</head>
+<body>
+<main>
+<h1>Audio test</h1>
+<p class="dim" id="status" role="status">Preparing sound…</p>
+
+<section>
+<p id="clock">0:00</p>
+<p class="dim" id="now">Nothing playing</p>
+<button id="stop" disabled>Stop</button>
+</section>
+
+<section>
+<h2>Test A: loop with separate cues</h2>
+<p class="dim">7 minutes. Start it, lock the phone, and leave it locked. You should hear a voice at the start, at 3:30 and at 6:30.</p>
+<button id="a" class="main" disabled>Start test A</button>
+</section>
+
+<section>
+<h2>Test B: one continuous track</h2>
+<p class="dim">The same session, built into one file on your phone. Run it the same way.</p>
+<button id="b" class="main" disabled>Start test B</button>
+</section>
+
+<section>
+<h2>Loop join</h2>
+<p class="dim">Plays the 10 seconds before the loop repeats and the 10 seconds after. Listen for a click or gap at 10 seconds.</p>
+<button id="join" disabled>Play the join</button>
+</section>
+
+<section>
+<h2>Report</h2>
+<pre id="report">No test run yet.</pre>
+<button id="copy">Copy report</button>
+</section>
+</main>
+
+<script>
+const RATE = 24000, LOOP = 180, TOTAL = 420;
+const CUES = [{ file: 'open.mp3', at: 0 }, { file: 'checkin.mp3', at: 210 }, { file: 'close.mp3', at: 390 }];
+const $ = id => document.getElementById(id);
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+
+// 200 Hz left, 206 Hz right. Both complete whole cycles in 180 s, so the end meets the start.
+// The soft noise under them is crossfaded into its own beginning for the same reason.
+function makeLoop() {
+  const n = RATE * LOOP, fade = RATE * 4, pcm = new Int16Array(n * 2);
+  const noise = new Float32Array(n + fade);
+  let low = 0;
+  for (let i = 0; i < noise.length; i++) { low += 0.03 * (Math.random() * 2 - 1 - low); noise[i] = low; }
+  for (let i = 0; i < fade; i++) {
+    const t = i / fade * Math.PI / 2;
+    noise[i] = noise[i] * Math.sin(t) + noise[n + i] * Math.cos(t);
+  }
+  for (let i = 0; i < n; i++) {
+    const t = i / RATE, bed = noise[i] * 0.35;
+    pcm[2 * i] = (Math.sin(2 * Math.PI * 200 * t) * 0.14 + bed) * 32767;
+    pcm[2 * i + 1] = (Math.sin(2 * Math.PI * 206 * t) * 0.14 + bed) * 32767;
+  }
+  return pcm;
+}
+
+function wav(pcm) {
+  const h = new DataView(new ArrayBuffer(44));
+  const text = (o, s) => [...s].forEach((c, i) => h.setUint8(o + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); h.setUint32(4, 36 + pcm.byteLength, true); text(8, 'WAVEfmt ');
+  h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 2, true);
+  h.setUint32(24, RATE, true); h.setUint32(28, RATE * 4, true); h.setUint16(32, 4, true); h.setUint16(34, 16, true);
+  text(36, 'data'); h.setUint32(40, pcm.byteLength, true);
+  return URL.createObjectURL(new Blob([h, pcm], { type: 'audio/wav' }));
+}
+
+// The whole session as one track: loop, cues mixed in, fade at the end.
+function makeSession(loop, voices) {
+  const out = new Int16Array(RATE * TOTAL * 2);
+  for (let o = 0; o < out.length; o += loop.length) out.set(loop.subarray(0, Math.min(loop.length, out.length - o)), o);
+  voices.forEach((v, c) => {
+    const start = CUES[c].at * RATE;
+    for (let i = 0; i < v.length; i++) for (let ch = 0; ch < 2; ch++) {
+      const p = 2 * (start + i) + ch;
+      out[p] = Math.max(-32768, Math.min(32767, out[p] + v[i] * 32767));
+    }
+  });
+  const fade = RATE * 8, end = RATE * TOTAL;
+  for (let i = 0; i < fade; i++) for (let ch = 0; ch < 2; ch++) out[2 * (end - 1 - i) + ch] *= i / fade;
+  return out;
+}
+
+const bed = new Audio(), voice = new Audio();
+let urls = {}, run = null;
+
+async function prepare() {
+  const files = await Promise.all(CUES.map(c => fetch(c.file).then(r => { if (!r.ok) throw Error(c.file + ' ' + r.status); return r.arrayBuffer(); })));
+  urls.cues = files.map(b => URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' })));
+  const ctx = new OfflineAudioContext(1, 1, RATE);
+  const voices = [];
+  for (const b of files) voices.push((await ctx.decodeAudioData(b.slice(0))).getChannelData(0));
+  const loop = makeLoop();
+  urls.loop = wav(loop);
+  urls.session = wav(makeSession(loop, voices));
+  ['a', 'b', 'join'].forEach(id => $(id).disabled = false);
+  let offline = false;
+  if ('serviceWorker' in navigator) {
+    try { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; offline = true; } catch (e) {}
+  }
+  const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  $('status').textContent = 'Ready. ' + (offline ? 'Saved for offline use. ' : 'Not saved for offline use. ') +
+    (installed ? 'Running from the Home Screen.' : 'Running in the browser. Add it to your Home Screen before testing.');
+}
+
+function start(kind) {
+  if (run) finish('restarted');
+  run = { kind, t0: Date.now(), heard: 0, last: null, lastWall: Date.now(), stalls: [], cues: [], hidden: 0, hiddenAt: null, repeats: 0 };
+  bed.loop = kind !== 'b';
+  bed.src = kind === 'b' ? urls.session : urls.loop;
+  if (kind === 'join') bed.addEventListener('loadedmetadata', () => { bed.currentTime = LOOP - 10; }, { once: true });
+  bed.play().catch(e => { if (run) finish('could not start: ' + e.name); });
+  if (kind === 'a') cue(0);
+  if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: 'Audio test ' + kind.toUpperCase() });
+  $('now').textContent = { a: 'Test A playing', b: 'Test B playing', join: 'Playing the loop join' }[kind];
+  $('stop').disabled = false;
+}
+
+function cue(i) {
+  run.cues[i] = { late: run.heard - CUES[i].at, ok: null };
+  const c = run.cues[i];
+  voice.src = urls.cues[i];
+  voice.play().then(() => c.ok = true, e => c.ok = e.name);
+}
+
+// Follows how much sound actually played and compares it with the real clock.
+function tick() {
+  if (!run) return;
+  const pos = bed.currentTime, wall = Date.now();
+  if (run.last === null) { if (bed.paused || bed.seeking || (run.kind === 'join' && pos < LOOP - 10.5)) return; run.last = pos; run.lastWall = wall; return; }
+  let step = pos - run.last;
+  if (step < -1 && bed.loop) { step += bed.duration; run.repeats++; }
+  const gap = (wall - run.lastWall) / 1000;
+  // If the page was asleep for one or more whole loops, count them.
+  if (bed.loop && gap - step > bed.duration * 0.9) { const missed = Math.round((gap - step) / bed.duration); step += missed * bed.duration; run.repeats += missed; }
+  if (gap - step > 1.5) run.stalls.push({ at: run.heard, lost: gap - step });
+  run.heard += Math.max(0, step); run.last = pos; run.lastWall = wall;
+  $('clock').textContent = mmss(run.heard);
+  if (run.kind === 'a') CUES.forEach((c, i) => { if (i && !run.cues[i] && run.heard >= c.at) cue(i); });
+  if ((run.kind === 'a' && run.heard >= TOTAL) || (run.kind === 'join' && run.heard >= 20)) finish('finished');
+}
+
+function finish(why) {
+  const r = run; if (!r) return; run = null;
+  bed.pause(); voice.pause();
+  $('stop').disabled = true; $('now').textContent = 'Nothing playing';
+  if (r.kind === 'join') return;
+  if (r.hiddenAt) r.hidden += Date.now() - r.hiddenAt;
+  const lines = [
+    'Test ' + r.kind.toUpperCase() + ': ' + why,
+    'Sound played: ' + mmss(r.heard) + ' of ' + mmss(TOTAL),
+    'Clock time: ' + mmss((Date.now() - r.t0) / 1000),
+    'Locked or in background: ' + mmss(r.hidden / 1000),
+    'Interruptions: ' + (r.stalls.length ? r.stalls.map(s => mmss(s.at) + ' (' + s.lost.toFixed(1) + ' s)').join(', ') : 'none')
+  ];
+  if (r.kind === 'a') CUES.forEach((c, i) => {
+    const q = r.cues[i];
+    lines.push('Voice at ' + mmss(c.at) + ': ' + (!q ? 'not reached' : q.ok === true ? 'played, ' + q.late.toFixed(1) + ' s late' : 'failed (' + q.ok + ')'));
+  });
+  lines.push((navigator.standalone ? 'Home Screen' : 'Browser') + ', ' + (navigator.userAgent.match(/OS [\d_]+|Version\/[\d.]+/g) || ['unknown']).join(', '));
+  save(lines.join('\n'), r.kind);
+}
+
+function save(text, kind) {
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem('audio-test-reports') || '{}'); all[kind] = text; localStorage.setItem('audio-test-reports', JSON.stringify(all)); } catch (e) { all[kind] = text; }
+  showReports(all);
+}
+function showReports(all) { const t = Object.keys(all).sort().map(k => all[k]).join('\n\n'); if (t) $('report').textContent = t; }
+
+bed.addEventListener('timeupdate', tick);
+setInterval(tick, 1000);
+bed.addEventListener('ended', () => { tick(); finish('finished'); });
+document.addEventListener('visibilitychange', () => {
+  if (!run) return;
+  if (document.hidden) run.hiddenAt = Date.now();
+  else if (run.hiddenAt) { run.hidden += Date.now() - run.hiddenAt; run.hiddenAt = null; tick(); }
+});
+$('a').onclick = () => start('a');
+$('b').onclick = () => start('b');
+$('join').onclick = () => start('join');
+$('stop').onclick = () => finish('stopped by hand');
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('report').textContent); $('copy').textContent = 'Copied'; }
+  catch (e) { $('copy').textContent = 'Select the text to copy'; }
+  setTimeout(() => $('copy').textContent = 'Copy report', 2000);
+};
+try { showReports(JSON.parse(localStorage.getItem('audio-test-reports') || '{}')); } catch (e) {}
+prepare().catch(e => $('status').textContent = 'Could not prepare the sound: ' + e.message + '. Close and reopen the page.');
+</script>
+</body>
+</html>
