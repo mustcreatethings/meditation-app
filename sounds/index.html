@@ -65,7 +65,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.5 Nunito,system-
 
 <section>
 <h2>Voices</h2>
-<p>The four you picked, recorded again without the static. All of them read the same lines.</p>
+<p>New readings: slower, with more inflection. Each voice reads the first two parts of your new opening, then the closing, in two different ways. Tap Keep on the ones that sound like a person.</p>
 <div id="people"></div>
 <h3 id="pl">Pause between parts, in the app</h3>
 <div class="row" role="radiogroup" aria-labelledby="pl" id="pause"></div>
@@ -114,12 +114,16 @@ const TONES = {
   pulsed:  { name: 'Layered with a pulse', note: 'The same, with a soft pulse added in both ears so the beat is easier to hear.', pairs: [[90, 94], [135, 139], [180, 184]], amp: .09, pulse: [4, .45] },
   none:    { name: 'No tone', note: 'Voice and rain only.', pairs: [], amp: 0 }
 };
-const GROUPS = { voices: '' };
+const GROUPS = { heart: 'Heart', onyx: 'Onyx', flint: 'Flint', marigold: 'Marigold' };
 const VOICES = {
-  'r7-heart':    { name: 'Heart', note: 'Straight from the engine, no effects', set: 'voices' },
-  'r7-onyx':     { name: 'Onyx', note: 'Straight from the engine, no effects', set: 'voices' },
-  'r7-flint':    { name: 'Flint', note: 'Straight from the engine, no effects', set: 'voices' },
-  'r7-marigold': { name: 'Marigold', note: 'Plainer and steadier, no effects', set: 'voices' }
+  'r8-heart-a': { name: 'Heart, reading A', note: 'The livelier one', set: 'heart' },
+  'r8-heart-b': { name: 'Heart, reading B', note: 'Lower and more settled', set: 'heart' },
+  'r8-onyx-a': { name: 'Onyx, reading A', note: 'Directed as a man in his forties', set: 'onyx' },
+  'r8-onyx-b': { name: 'Onyx, reading B', note: 'Directed as a man in his sixties', set: 'onyx' },
+  'r8-flint-a': { name: 'Flint, reading A', note: 'Directed as a man in his forties', set: 'flint' },
+  'r8-flint-b': { name: 'Flint, reading B', note: 'Directed as a man in his sixties', set: 'flint' },
+  'r8-marigold-a': { name: 'Marigold, reading A', note: 'Lower and more settled', set: 'marigold' },
+  'r8-marigold-b': { name: 'Marigold, reading B', note: 'The livelier one', set: 'marigold' }
 };
 const PAUSES = { 3: '3 s', 5: '5 s', 8: '8 s', 12: '12 s' }, RAIN = { 0: 'Off', 0.15: 'Soft', 0.35: 'As before' }, SCREEN = { off: 'Lock as usual', on: 'Keep it on' };
 const pick = { pause: '8', tone: 'deep', rain: '0.15', screen: 'off' };
