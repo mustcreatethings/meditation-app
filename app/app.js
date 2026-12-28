@@ -217,7 +217,7 @@ function nameForm(p) {
 }
 function drawSetup() {
   const list = store.practices(), out = [];
-  $('on-calendar').hidden = !list.length;
+  $('on-calendar').style.visibility = list.length ? '' : 'hidden';
   for (const p of list) {
     if (editing === p.id) { out.push(...nameForm(p)); continue; }
     const s = shape('svg', { width: 52, height: 52, viewBox: '0 0 52 52', 'aria-hidden': 'true' });
