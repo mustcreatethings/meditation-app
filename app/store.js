@@ -10,19 +10,22 @@
 //   - A day with nothing logged has no entry. The app never records a miss.
 // The document is saved twice (IndexedDB and localStorage) and the copy with the higher rev wins when the app opens.
 // The state at the start of each day of use is also kept, for the last 14 of them.
-const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 1;
+const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 2;
 export const MEDITATE = 'meditate';
 
 export const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 
 const fresh = () => ({
   app: 'be-well', schema: SCHEMA, rev: 0, practices: [], days: {}, sits: [],
-  settings: { theme: 'Moss', sound: 'none', voice: 'none', track: null, under: true, pause: 8, voiceLevel: 1, toneLevel: 1, beat: 'ears', pitch: 'own', awake: true },
+  settings: { theme: 'Moss', sound: 'none', voice: 'none', track: null, under: true, pause: 8, voiceLevel: 1, toneLevel: 1, tonePitch: 0, toneBeat: 3, toneClear: false, awake: true },
 });
 const isObject = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
 function upgrade(doc) {
-  // if (doc.schema < 2) { ...; doc.schema = 2; }
+  if (!(doc.schema >= 2)) {  // the tone controls changed
+    doc.settings.toneClear = doc.settings.beat === 'clear'; delete doc.settings.beat; delete doc.settings.pitch;
+    doc.schema = 2;
+  }
   return doc;
 }
 function read(doc) {

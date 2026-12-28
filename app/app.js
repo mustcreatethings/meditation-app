@@ -1,4 +1,4 @@
-import { VERSION, PITCHES, TIMES, START_MINUTES, SOUNDS, VOICES, THEMES, MAX_PRACTICES, MAX_TRACK_MINUTES } from './config.js';
+import { VERSION, PITCHES, BEATS, TIMES, START_MINUTES, SOUNDS, VOICES, THEMES, MAX_PRACTICES, MAX_TRACK_MINUTES } from './config.js';
 import * as store from './store.js';
 import { prepare, begin, listen, sample, unlock, stop, player, sounding, minutesOf } from './audio.js';
 
@@ -24,7 +24,7 @@ function go(to) {
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   if (to === 'cal' && screen() !== 'setup' && screen() !== 'settings') { month = 0; day = store.dayKey(new Date()); }
   stage.dataset.screen = to;
-  ({ cal: drawCalendar, setup: drawSetup, settings: drawSettings, music: drawTracks, start: mixSoon })[to]?.();
+  ({ cal: drawCalendar, setup: drawSetup, settings: drawSettings, music: drawTracks, tone: drawTone, start: mixSoon })[to]?.();
 }
 // The design is 390 by 844. A Safari tab is shorter than that, so it shrinks to fit.
 function fit() { stage.style.setProperty('--s', Math.min(innerWidth / 390, innerHeight / 844).toFixed(4)); }
@@ -86,12 +86,12 @@ function drawPlan() {
   $('time').setAttribute('aria-label', `Length, ${minutes} minutes. Scroll to change`);
   $('sound').setAttribute('aria-label', `Sound, ${SOUNDS[byId(SOUNDS, set.sound)].name}. Scroll to change`);
   $('voice').setAttribute('aria-label', `Voice, ${VOICES[byId(VOICES, set.voice)].name}. Scroll to change`);
-  $('sound-label').hidden = mine; $('track-label').hidden = !mine; $('track-label').textContent = t ? 'Track: ' + t.name : 'Add a track';
+  $('tones').hidden = set.sound === 'none'; $('sound-label').hidden = mine; $('track-label').hidden = !mine; $('track-label').textContent = t ? 'Track: ' + t.name : 'Add a track';
 }
 function plan() { minutes = START_MINUTES; timeWheel.set(TIMES.indexOf(minutes)); soundWheel.set(byId(SOUNDS, set.sound)); voiceWheel.set(byId(VOICES, set.voice)); drawPlan(); go('start'); unlock(); }
 
 // ---- the sit ----
-const choices = () => ({ minutes, sound: set.sound, track: trackNow()?.id || null, under: set.under, voice: set.voice, pause: set.pause, voiceLevel: set.voiceLevel, toneLevel: set.toneLevel, beat: set.beat, pitch: set.pitch });
+const choices = () => ({ minutes, sound: set.sound, track: trackNow()?.id || null, under: set.under, voice: set.voice, pause: set.pause, voiceLevel: set.voiceLevel, toneLevel: set.toneLevel, tonePitch: set.tonePitch, toneBeat: set.toneBeat, toneClear: set.toneClear });
 let mixTimer, wakeLock = null, sit = null, hush;
 function mixSoon() { clearTimeout(mixTimer); mixTimer = setTimeout(() => { if (screen() === 'start' && !sit && (set.sound !== 'mine' || trackNow())) prepare(choices()).catch(() => {}); }, 350); }
 
@@ -251,15 +251,26 @@ $('file').onchange = async (e) => {
 };
 
 // ---- settings ----
-const PAUSES = [[3, '3 s'], [5, '5 s'], [8, '8 s'], [12, '12 s']], VOICE = [[0.7, 'Softer'], [1, 'Medium'], [1.35, 'Louder']], TONE = [[0.6, 'Softer'], [1, 'Medium'], [1.6, 'Stronger']], BEAT = [['ears', 'Ears only'], ['clear', 'Clearer']];
-function choose(title, key, options) {
-  return [el('h2', { id: 'h-' + key }, title), el('div', { className: 'choice', role: 'radiogroup', 'aria-labelledby': 'h-' + key }, ...options.map(([v, name]) => el('button', { className: 'pill', role: 'radio', 'aria-checked': set[key] === v, onclick: () => { change({ [key]: v }); drawSettings(); if (listening) hear(); } }, name)))];
+const PAUSES = [[3, '3 s'], [5, '5 s'], [8, '8 s'], [12, '12 s']], VOICE = [[0.7, 'Softer'], [1, 'Medium'], [1.35, 'Louder']], TONE = [[0.6, 'Soft'], [1, 'Medium'], [1.6, 'Strong']];
+function choose(title, key, options, redraw) {
+  return [el('h2', { id: 'h-' + key }, title), el('div', { className: 'choice', role: 'radiogroup', 'aria-labelledby': 'h-' + key }, ...options.map(([v, name]) => el('button', { className: 'pill', role: 'radio', 'aria-checked': set[key] === v, onclick: () => { change({ [key]: v }); redraw(); if (listening) hear(); } }, name)))];
 }
 let offline = false, listening = false;
 function hear() {
-  listening = true; drawSettings();
-  const o = choices(); if (o.sound === 'none' || (o.sound === 'mine' && !o.track)) o.sound = 'tones';
-  listen(o).catch(() => { listening = false; stop(); drawSettings(); say('The sound could not be played.'); });
+  listening = true; drawTone();
+  const o = choices(); if (o.sound === 'mine' && !o.track) o.sound = 'tones';
+  listen(o).catch(() => { listening = false; stop(); drawTone(); say('The sound could not be played.'); });
+}
+const USUAL = { toneLevel: 1, tonePitch: 0, toneBeat: 3, toneClear: false };
+function drawTone() {
+  const after = () => { drawTone(); if (listening) hear(); };
+  $('tone').replaceChildren(
+    ...choose('Strength', 'toneLevel', TONE, drawTone), ...choose('Pitch', 'tonePitch', PITCHES.map((n, i) => [i, n]), drawTone), ...choose('Beat', 'toneBeat', BEATS, drawTone),
+    el('button', { className: 'row', role: 'switch', style: 'margin-top:20px;font-size:17px', 'aria-checked': !!set.toneClear, onclick: () => { change({ toneClear: !set.toneClear }); after(); } }, el('span', { className: 'name' }, 'Make the beat easier to hear'), el('span', { className: 'switch' })),
+    el('div', { className: 'choice', style: 'margin-top:22px' },
+      el('button', { className: 'pill fill', style: 'min-width:120px', onclick: () => { if (listening) { listening = false; stop(); drawTone(); } else hear(); } }, listening ? 'Stop' : 'Listen'),
+      el('button', { className: 'pill', onclick: () => { change(USUAL); after(); } }, 'Reset')),
+    el('p', { style: 'margin-top:22px' }, 'Use earbuds, one in each ear. The beat comes from the difference between them.'));
 }
 function drawSettings() {
   const file = el('input', { type: 'file', accept: '.json,application/json,text/plain', 'aria-label': 'Restore a backup', onchange: async (e) => {
@@ -268,9 +279,7 @@ function drawSettings() {
     say(ok ? 'Restored. Nothing already on this phone was removed.' : 'That file is not a Be Well backup.');
   } });
   $('settings').replaceChildren(
-    ...choose('Binaural tone', 'pitch', PITCHES.map((p) => [p.id, p.name])), ...choose('Tone strength', 'toneLevel', TONE), ...choose('Beat', 'beat', BEAT),
-    el('button', { className: 'pill', style: 'margin-top:14px', onclick: () => { if (listening) { listening = false; stop(); drawSettings(); } else hear(); } }, listening ? 'Stop' : 'Listen'),
-    ...choose('Voice level', 'voiceLevel', VOICE), ...choose('Pause between opening parts', 'pause', PAUSES),
+    ...choose('Voice level', 'voiceLevel', VOICE, drawSettings), ...choose('Pause between opening parts', 'pause', PAUSES, drawSettings),
     el('button', { className: 'row', role: 'switch', style: 'margin-top:20px', 'aria-checked': !!set.awake, onclick: () => { change({ awake: !set.awake }); drawSettings(); } }, el('span', { className: 'name' }, 'Keep the screen on'), el('span', { className: 'switch' })),
     el('h2', {}, 'Backup'),
     el('p', {}, 'Your records are only on this phone. Deleting Be Well from the Home Screen deletes them, so save a backup first. Your own music is not included.'),

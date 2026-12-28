@@ -21,8 +21,8 @@ svg{display:block}
 .scr{position:absolute;inset:0;transition:transform .8s cubic-bezier(.3,.7,.2,1),opacity .9s ease,visibility 0s}
 .start>.back{background:linear-gradient(180deg,var(--k0) 0,var(--k1) calc(844px*.26),var(--k2) calc(844px*.5),var(--k3) calc(844px*.68))}
 .sheet{transform:translateY(900px);visibility:hidden;transition:transform .8s cubic-bezier(.3,.7,.2,1),visibility 0s .8s}
-[data-screen=cal] .cal,[data-screen=music] .music,[data-screen=setup] .setup,[data-screen=settings] .settings{transform:none;visibility:visible;transition-delay:0s}
-[data-screen=cal] .start,[data-screen=music] .start,[data-screen=settings] .start{transform:translateY(-400px)}
+[data-screen=cal] .cal,[data-screen=music] .music,[data-screen=setup] .setup,[data-screen=settings] .settings,[data-screen=tone] .tone{transform:none;visibility:visible;transition-delay:0s}
+[data-screen=cal] .start,[data-screen=music] .start,[data-screen=settings] .start,[data-screen=tone] .start{transform:translateY(-400px)}
 [data-screen=setup] .start{transform:translateY(-124px)}
 .ctl{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .5s ease,visibility 0s .5s}
 [data-screen=home] .first,[data-screen=start] .plan{opacity:1;visibility:visible;transition:opacity .8s ease .35s,visibility 0s}
@@ -42,6 +42,8 @@ svg{display:block}
 .pill.fill{background:var(--s0);border-color:var(--s0);color:var(--ink)}
 .up{position:absolute;left:7px;top:max(8px,calc(var(--top,env(safe-area-inset-top))/var(--s,1) - 4px));width:64px;height:64px;z-index:1}
 .up span{position:absolute;left:12px;top:12px;width:40px;height:40px;border-radius:20px;background:var(--pt);color:var(--text);display:flex;align-items:center;justify-content:center}
+.corner{position:absolute;right:7px;top:max(8px,calc(var(--top,env(safe-area-inset-top))/var(--s,1) - 4px));height:64px;padding:0 12px}
+.corner span{height:40px;padding:0 16px;border-radius:20px;background:var(--pt);color:var(--text);display:flex;align-items:center;font-size:16px;font-weight:500}
 .label{position:absolute;left:24px;right:24px;text-align:center;font-size:15px;line-height:20px;font-weight:400}
 .label button{height:44px;max-width:300px;margin:-12px 0;padding:0 12px;font-weight:500;text-decoration:underline;text-underline-offset:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note{position:absolute;left:32px;right:32px;top:756px;margin:0;text-align:center;font-size:15px;line-height:20px;font-weight:400}
@@ -98,9 +100,9 @@ input[type=text]{flex:1;min-width:0;height:48px;padding:0 18px;border:1.5px soli
 input::placeholder{color:var(--sub)}
 .file{position:relative;overflow:hidden;cursor:pointer}
 .file input{position:absolute;inset:0;opacity:0;font-size:60px;cursor:pointer}
-.settings h2{margin:26px 0 8px;font:500 17px/24px Nunito,sans-serif}
-.settings h2:first-child{margin-top:0}
-.settings p{margin:0 0 12px;font-size:16px;line-height:23px;font-weight:400;color:var(--sub)}
+.panel h2{margin:26px 0 8px;font:500 17px/24px Nunito,sans-serif}
+.panel h2:first-child{margin-top:0}
+.panel p{margin:0 0 12px;font-size:16px;line-height:23px;font-weight:400;color:var(--sub)}
 .choice{display:flex;flex-wrap:wrap;gap:8px}
 .choice .pill{padding:0 18px;height:46px}
 .choice [aria-checked=true]{background:var(--s0);border-color:var(--s0);color:var(--ink)}

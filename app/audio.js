@@ -1,9 +1,9 @@
 // Builds a whole sit as one track before it starts, then plays it in a plain audio element. This is the method that kept
 // playing with the phone locked: no timers, no mixing and no second sound while the phone sleeps.
 //
-// To keep long sits light, the background is mixed once as a loop of whole seconds, and the track is a list of pieces
+// To keep long sits light, the background is mixed once as a loop of an even number of seconds, and the track is a list of pieces
 // that point back at that loop. Only the parts with a voice or a fade are mixed separately.
-import { SOUNDS, VOICES, PITCHES } from './config.js';
+import { SOUNDS, VOICES } from './config.js';
 import { trackData } from './store.js';
 
 const PLAIN = 24000, MUSIC = 32000;  // samples per second
@@ -28,14 +28,14 @@ function foldChannel(x, skip, n, fade) {
   return y;
 }
 async function bed(sound, track, rate) {
-  let ch = null, seconds = 1;
+  let ch = null, seconds = 2;
   if (sound.bed === 'rain') { const r = makeRain(rate); ch = [r, r]; seconds = 30; }
   else if (sound.bed || sound.id === 'mine') {
     const data = sound.bed ? await fetched('beds/' + sound.bed + '.mp3') : await trackData(track);
     if (!data) throw Error('That track is missing');
     const b = await decode(data, 2, rate), skip = sound.bed ? 2400 : 0;
-    const fade = Math.floor(Math.min(rate * (sound.bed ? 1 : 3), b.length / 4)); seconds = Math.floor((b.length - 2 * skip - fade) / rate);
-    if (seconds < 1) throw Error('That track is too short');
+    const fade = Math.floor(Math.min(rate * (sound.bed ? 1 : 3), b.length / 4)); seconds = 2 * Math.floor((b.length - 2 * skip - fade) / rate / 2);
+    if (seconds < 2) throw Error('That track is too short');
     ch = []; for (let c = 0; c < 2; c++) ch.push(foldChannel(b.getChannelData(Math.min(c, b.numberOfChannels - 1)), skip, seconds * rate, fade));
   }
   if (!ch) return { ch, seconds, gain: 0 };
@@ -43,26 +43,26 @@ async function bed(sound, track, rate) {
   for (const x of ch) for (let i = 0; i < x.length; i += 7) { const v = Math.abs(x[i]); sum += v * v; n++; if (v > peak) peak = v; }
   return { ch, seconds, gain: Math.min(BED_LEVEL / (Math.sqrt(sum / n) || 1), 0.7 / (peak || 1)) };
 }
-function secondOfTone(pairs, level, clear, rate) {
-  const s = [new Float32Array(rate), new Float32Array(rate)];
-  if (!pairs.length) return s;
-  const amp = (pairs.length > 1 ? 0.042 : 0.072) * level, beat = pairs[0][1] - pairs[0][0];
-  for (let i = 0; i < rate; i++) {
-    const pulse = clear ? 1 - 0.5 * (0.5 + 0.5 * Math.cos(2 * Math.PI * beat * i / rate)) : 1;  // a pulse in both ears, easier to hear
+// Two seconds of one plain tone per ear, a few cycles apart. Every frequency is a whole or half hertz, so it repeats without a join.
+function makeTone(centers, o, rate) {
+  const n = 2 * rate, s = [new Float32Array(n), new Float32Array(n)], beat = o.toneBeat;
+  const pairs = centers.map((c) => { const left = Math.round(c[o.tonePitch] - beat / 2); return [left, left + beat]; });
+  const amp = (pairs.length > 1 ? 0.042 : 0.072) * o.toneLevel;
+  for (let i = 0; i < n; i++) {
+    const pulse = o.toneClear ? 1 - 0.5 * (0.5 + 0.5 * Math.cos(2 * Math.PI * beat * i / rate)) : 1;  // a pulse in both ears, easier to hear
     for (let c = 0; c < 2; c++) { let v = 0; for (const p of pairs) v += Math.sin(2 * Math.PI * p[c] * i / rate); s[c][i] = v * amp * pulse; }
   }
   return s;
 }
 let loopKey = '', loopHeld = null;
 async function loop(o, rate) {
-  const sound = byId(SOUNDS, o.sound), key = [sound.id, sound.id === 'mine' ? o.track + o.under : '', o.toneLevel, o.beat, o.pitch, rate].join();
+  const sound = byId(SOUNDS, o.sound), key = [sound.id, sound.id === 'mine' ? o.track + o.under : '', o.toneLevel, o.tonePitch, o.toneBeat, o.toneClear, rate].join();
   if (key === loopKey && loopHeld) return loopHeld;
   loopHeld = null;
-  const b = await bed(sound, o.track, rate), pairs = sound.pairs.length && byId(PITCHES, o.pitch).pairs || sound.pairs;
-  const tone = secondOfTone(sound.id === 'mine' && !o.under ? [] : pairs, o.toneLevel, o.beat === 'clear', rate), gain = b.gain * (sound.level || 1);
+  const b = await bed(sound, o.track, rate), tone = makeTone(sound.id === 'mine' && !o.under ? [] : sound.tones, o, rate), gain = b.gain * (sound.level || 1);
   const pcm = new Int16Array(b.seconds * rate * 2);
   for (let s = 0; s < b.seconds; s++) {
-    for (let i = 0, at = s * rate; i < rate; i++, at++) for (let c = 0; c < 2; c++) pcm[2 * at + c] = limit(tone[c][i] + (b.ch ? b.ch[c][at] * gain : 0)) * 32767;
+    for (let i = 0, at = s * rate; i < rate; i++, at++) for (let c = 0; c < 2; c++) pcm[2 * at + c] = limit(tone[c][at % (2 * rate)] + (b.ch ? b.ch[c][at] * gain : 0)) * 32767;
     if (s % 5 === 4) await breathe();
   }
   loopKey = key; return loopHeld = { pcm, seconds: b.seconds, blob: new Blob([pcm]) };
@@ -141,7 +141,7 @@ export async function build(o) {
 export const player = new Audio();
 player.preload = 'auto';
 let url = null, ready = null, run = 0;
-const keyOf = (o) => JSON.stringify([o.minutes, o.sound, o.sound === 'mine' ? [o.track, o.under] : 0, o.voice, o.pause, o.voiceLevel, o.toneLevel, o.beat, o.pitch]);
+const keyOf = (o) => JSON.stringify([o.minutes, o.sound, o.sound === 'mine' ? [o.track, o.under] : 0, o.voice, o.pause, o.voiceLevel, o.toneLevel, o.tonePitch, o.toneBeat, o.toneClear]);
 let queue = Promise.resolve();
 // Mixes ahead of time while the choices are still on screen, so Begin starts at once. Builds run one after another.
 export function prepare(o) {
