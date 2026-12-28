@@ -53,7 +53,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.5 Nunito,system-
 
 <section>
 <h2>Collection</h2>
-<p>Nine tracks, five minutes each. Tap Keep on the ones you like.</p>
+<p>The six tracks you kept, five minutes each.</p>
 <div id="tracks"></div>
 <h3 id="ll">Tone</h3>
 <div class="row" role="radiogroup" aria-labelledby="ll" id="level"></div>
@@ -63,18 +63,17 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.5 Nunito,system-
 </section>
 
 <section>
-<h2>Try a voice</h2>
-<p>Pick a voice and what plays under it, then tap Play at the bottom.</p>
+<h2>Voices</h2>
+<p>Twelve American voices read the same two parts of the opening. Tap Keep on the ones you like.</p>
+<h3>Male</h3><div id="voices-m"></div>
+<h3>Female</h3><div id="voices-f"></div>
+<h3 id="pl">Pause between the two parts</h3>
+<div class="row" role="radiogroup" aria-labelledby="pl" id="pause"></div>
 </section>
 
-<section><fieldset><legend><h2>Voice</h2></legend><div id="voices"></div></fieldset></section>
+<section><fieldset><legend><h2>Tone under the voice</h2></legend><div id="tones"></div></fieldset></section>
 
-<section><h2 id="pl">Pause between parts</h2>
-<div class="row" role="radiogroup" aria-labelledby="pl" id="pause"></div></section>
-
-<section><fieldset><legend><h2>Binaural tone</h2></legend><div id="tones"></div></fieldset></section>
-
-<section><h2 id="rl">Rain</h2>
+<section><h2 id="rl">Rain under the voice</h2>
 <div class="row" role="radiogroup" aria-labelledby="rl" id="rain"></div></section>
 
 <section>
@@ -102,11 +101,11 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.5 Nunito,system-
 </section>
 </main>
 
-<div id="bar"><div><button id="play" disabled>Play</button><span id="say" role="status">Loading the voice…</span></div></div>
+<div id="bar"><div><button id="play" disabled>Stop</button><span id="say" role="status">Tap Play on a track or a voice</span></div></div>
 <button id="dark">Tap to bring the page back</button>
 
 <script>
-const RATE = 24000, BED = 30, VOICE_LEVEL = 2.5, $ = id => document.getElementById(id);
+const RATE = 24000, BED = 30, VOICE_LEVEL = 1.3, $ = id => document.getElementById(id);
 // Every frequency is a whole number, so one second of tone repeats without a join.
 const TONES = {
   low:     { name: 'Low', note: '120 Hz left, 126 Hz right. Wobbles 6 times a second.', pairs: [[120, 126]], amp: .15 },
@@ -116,27 +115,33 @@ const TONES = {
   none:    { name: 'No tone', note: 'Voice and rain only.', pairs: [], amp: 0 }
 };
 const VOICES = {
-  onyx:    { name: 'Onyx', note: 'The lowest. American, male.' },
-  michael: { name: 'Michael', note: 'A little higher. American, male.' },
-  lewis:   { name: 'Lewis', note: 'Low, now at its natural pitch. British, male.' },
-  heart:   { name: 'Heart', note: 'The highest. American, female.' }
+  onyx: { name: 'Onyx', note: 'The lowest', set: 'm' },
+  adam: { name: 'Adam', note: '', set: 'm' },
+  michael: { name: 'Michael', note: '', set: 'm' },
+  eric: { name: 'Eric', note: '', set: 'm' },
+  puck: { name: 'Puck', note: '', set: 'm' },
+  fenrir: { name: 'Fenrir', note: '', set: 'm' },
+  heart: { name: 'Heart', note: 'Lower and calmer than before', set: 'f' },
+  kore: { name: 'Kore', note: '', set: 'f' },
+  aoede: { name: 'Aoede', note: '', set: 'f' },
+  nova: { name: 'Nova', note: '', set: 'f' },
+  bella: { name: 'Bella', note: '', set: 'f' },
+  sarah: { name: 'Sarah', note: '', set: 'f' }
 };
 const PAUSES = { 3: '3 s', 5: '5 s', 8: '8 s', 12: '12 s' }, RAIN = { 0: 'Off', 0.15: 'Soft', 0.35: 'As before' }, SCREEN = { off: 'Lock as usual', on: 'Keep it on' };
-const pick = { voice: 'onyx', pause: '5', tone: 'layered', rain: '0.15', screen: 'off' };
+const pick = { pause: '8', tone: 'deep', rain: '0.15', screen: 'off' };
 // Tones sit away from the pitches in their background, so the two don't beat against each other.
 const TRACKS = {
   'rain':       { name: 'Rain', note: 'The rain from the first test', pairs: [[100, 104]] },
   'heavy-rain': { name: 'Heavy rain', note: 'Closer, with drops', pairs: [[90, 93]] },
-  'waves':      { name: 'Slow waves', note: 'One every 9 to 13 seconds', pairs: [[84, 87]] },
-  'wind':       { name: 'Wind', note: 'Low gusts that come and go', pairs: [[96, 101]] },
-  'stream':     { name: 'Stream', note: 'Water over stones', pairs: [[110, 116]] },
   'drone':      { name: 'Low drone', note: 'One deep, steady note', pairs: [[123, 127]] },
   'pad':        { name: 'Warm pad', note: 'A soft chord that shifts slowly', pairs: [[135, 139]] },
   'bowls':      { name: 'Bowls', note: 'Struck now and then, with long rings', pairs: [[98, 102]] },
   'tones':      { name: 'Tones only', note: 'Three low pairs, nothing else', pairs: [[90, 94], [135, 139], [180, 184]] }
 };
 const LEVEL = { '0.6': 'Soft', '1.0': 'Medium', '1.6': 'Strong' }, BEAT = { clear: 'Clearer', ears: 'Ears only' };
-Object.assign(pick, { level: '1.0', beat: 'clear' });
+Object.assign(pick, { level: '1.0', beat: 'ears' });
+const ROWS = [...Object.keys(TRACKS).map(k => 'track ' + k), ...Object.keys(VOICES).map(k => 'voice ' + k)];
 let kept = [], current = null, wanted = 0, bedCache = {};
 const out = new Audio(), clips = {};
 let playing = null, url = null, job = 0, rain = null, wake = null, wakeLog = [], lockReport = '';
@@ -217,36 +222,43 @@ function mixTrack(id, ch, seconds = 300) {
   }
   return pcm;
 }
-async function playTrack(id) {
-  if (current === id) { wanted++; halt(); current = null; marks(); return; }
-  const mine = ++wanted; halt(); current = id; marks();
-  // iPhone only allows sound that starts from a tap. Playing a moment of silence now keeps that permission while the file loads.
-  if (bedCache.id !== id) { out.src = url = freshUrl(new Int16Array(4800)); out.play().catch(() => {}); $('say').textContent = 'Loading ' + TRACKS[id].name.toLowerCase() + '…'; }
+// Rows are 'track rain' or 'voice onyx'.
+async function playRow(row) {
+  if (current === row) { wanted++; halt(); current = null; marks(); return; }
+  const mine = ++wanted, [kind, id] = row.split(' '), name = (kind === 'track' ? TRACKS : VOICES)[id].name;
+  halt(); current = row; marks();
+  // iPhone only allows sound that starts from a tap. A moment of silence now keeps that permission while the file loads.
+  out.src = freshUrl(new Int16Array(4800)); out.play().catch(() => {}); $('say').textContent = 'Loading ' + name + '…';
   try {
-    const ch = await loadBed(id);
-    if (mine !== wanted) return;
-    begin('track', mixTrack(id, ch), TRACKS[id].name); current = id; marks();
+    const got = await (kind === 'track' ? loadBed(id) : loadVoice(id));
+    if (mine === wanted) { begin(kind, kind === 'track' ? mixTrack(id, got) : mixVoice(got), name); current = row; marks(); }
   } catch (e) { if (mine === wanted) { current = null; marks(); $('say').textContent = 'Could not load it. Check the connection and try again.'; } }
 }
+function mixVoice(list) {
+  let at = 1; const placed = [];
+  for (const clip of list) { placed.push({ clip, at }); at += clip.length / RATE + +pick.pause; }
+  return mix(at - +pick.pause + 2, TONES[pick.tone], +pick.rain, placed);
+}
 function marks() {
-  for (const id in TRACKS) {
-    const on = current === id, b = $('t-' + id), k = $('k-' + id), has = kept.includes(id);
-    b.textContent = on ? 'Stop' : 'Play'; b.className = on ? 'on' : ''; b.setAttribute('aria-label', (on ? 'Stop ' : 'Play ') + TRACKS[id].name);
+  for (const row of ROWS) {
+    const key = row.replace(' ', '-'), [kind, id] = row.split(' '), name = (kind === 'track' ? TRACKS : VOICES)[id].name;
+    const on = current === row, b = $('p-' + key), k = $('k-' + key), has = kept.includes(row);
+    b.textContent = on ? 'Stop' : 'Play'; b.className = on ? 'on' : ''; b.setAttribute('aria-label', (on ? 'Stop ' : 'Play ') + name);
     k.textContent = has ? 'Kept' : 'Keep'; k.setAttribute('aria-pressed', has);
   }
 }
-const loadVoice = v => load(v, [1, 2, 3, 4, 5].map(i => `voices/${v}-${i}.mp3`));
+const loadVoice = v => load(v, [1, 2].map(i => `voices/${v}-${i}.mp3`));
 
 function freshUrl(pcm) { if (url) URL.revokeObjectURL(url); return url = URL.createObjectURL(wav(pcm)); }
 function begin(kind, pcm, text) {
   halt();
-  if (kind !== 'track') { wanted++; current = null; marks(); }
+  if (kind !== 'track' && kind !== 'voice') { wanted++; current = null; marks(); }
   freshUrl(pcm);
   playing = { kind, t0: Date.now(), hidden: 0, hiddenAt: null, max: 0, events: [] };
   out.src = url;
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: text });
   out.play().catch(e => { halt(); $('say').textContent = 'Could not play: ' + e.name + '. Tap Play again.'; });
-  $('play').textContent = 'Stop'; $('say').textContent = text;
+  $('play').disabled = false; $('say').textContent = text;
   if (pick.screen === 'on' && kind !== 'ears') { $('dark').classList.add('on'); holdScreen(); }
 }
 function halt() {
@@ -254,20 +266,13 @@ function halt() {
   const p = playing; playing = null; current = null; marks();
   if (p.hiddenAt) p.hidden += Date.now() - p.hiddenAt;
   out.pause(); releaseScreen(); $('dark').classList.remove('on');
-  $('play').textContent = 'Play'; $('say').textContent = 'Ready';
+  $('play').disabled = true; $('say').textContent = 'Stopped';
   if (p.kind === 'lock') {
     lockReport = `Locked check: ${Math.round(p.max)} of 75 s played, phone locked or page hidden for ${Math.round(p.hidden / 1000)} s, ` +
       `clock ${Math.round((Date.now() - p.t0) / 1000)} s, ${p.events.length ? p.events.join(', ') : 'no interruptions'}`;
   }
   show();
 }
-function playOpening() {
-  const list = clips[pick.voice]; if (!list) return;
-  let at = 5; const placed = [];
-  for (const clip of list) { placed.push({ clip, at }); at += clip.length / RATE + +pick.pause; }
-  begin('opening', mix(at - +pick.pause + 12, TONES[pick.tone], +pick.rain, placed), VOICES[pick.voice].name + ', ' + TONES[pick.tone].name.toLowerCase());
-}
-
 async function holdScreen() {
   if (!('wakeLock' in navigator)) { note('not supported'); return; }
   try {
@@ -280,30 +285,22 @@ async function holdScreen() {
 function releaseScreen() { const w = wake; wake = null; if (w) w.release(); }
 function note(s) { if (wakeLog[wakeLog.length - 1] !== s) wakeLog.push(s); show(); }
 
+const keptNames = (kind, set) => kept.filter(r => r.startsWith(kind + ' ')).map(r => set[r.split(' ')[1]].name).join(', ') || 'none yet';
 function show() {
   $('picks').textContent = [
-    'Kept: ' + (kept.length ? kept.map(k => TRACKS[k].name).join(', ') : 'none yet'), 'Collection tone: ' + LEVEL[pick.level] + ', beat: ' + BEAT[pick.beat],
-    'Voice: ' + VOICES[pick.voice].name, 'Pause: ' + pick.pause + ' s', 'Tone: ' + TONES[pick.tone].name, 'Rain: ' + RAIN[pick.rain],
+    'Tracks kept: ' + keptNames('track', TRACKS), 'Voices kept: ' + keptNames('voice', VOICES), 'Collection tone: ' + LEVEL[pick.level] + ', beat: ' + BEAT[pick.beat],
+    'Pause: ' + pick.pause + ' s', 'Under the voice: ' + TONES[pick.tone].name, 'Rain under the voice: ' + RAIN[pick.rain],
     'Screen: ' + SCREEN[pick.screen] + (wakeLog.length ? ' (' + wakeLog.join(', ') + ')' : ''),
     lockReport, (navigator.standalone ? 'Home Screen' : 'Browser') + ', ' + (navigator.userAgent.match(/OS [\d_]+|Version\/[\d.]+/g) || ['unknown']).join(', ')
   ].filter(Boolean).join('\n');
   try { localStorage.setItem('sounds-picks', JSON.stringify({ ...pick, kept })); } catch (e) {}
 }
-async function voiceReady() {
-  const mine = ++job;
-  $('play').disabled = true; $('say').textContent = 'Loading the voice…';
-  try { await loadVoice(pick.voice); } catch (e) { if (mine === job) $('say').textContent = 'Could not load the voice. Check the connection and pick it again.'; return false; }
-  if (mine !== job) return false;
-  $('play').disabled = false; if (!playing) $('say').textContent = 'Ready';
-  return true;
-}
-async function changed(name) {
+function changed(name) {
   show();
-  if (name === 'screen') return;
-  if (name === 'level' || name === 'beat') { const id = current; if (playing && playing.kind === 'track' && bedCache.id === id) { begin('track', mixTrack(id, bedCache.ch), TRACKS[id].name); current = id; marks(); } return; }
-  const was = playing && playing.kind === 'opening';
-  if (name === 'voice') { if (was) halt(); if (!await voiceReady()) return; }
-  if (was) playOpening();
+  if (name === 'screen' || !current || !playing) return;
+  const row = current, [kind, id] = row.split(' '), mine = name === 'level' || name === 'beat' ? 'track' : 'voice';
+  if (kind !== mine) return;
+  begin(kind, kind === 'track' ? mixTrack(id, bedCache.ch) : mixVoice(clips[id]), $('say').textContent); current = row; marks();
 }
 function options(box, name, set, full) {
   for (const [k, o] of Object.entries(set)) {
@@ -317,25 +314,26 @@ function options(box, name, set, full) {
 }
 
 try {
-  const old = JSON.parse(localStorage.getItem('sounds-picks') || '{}'), sets = { voice: VOICES, pause: PAUSES, tone: TONES, rain: RAIN, screen: SCREEN, level: LEVEL, beat: BEAT };
+  const old = JSON.parse(localStorage.getItem('sounds-picks') || '{}'), sets = { pause: PAUSES, tone: TONES, rain: RAIN, screen: SCREEN, level: LEVEL, beat: BEAT };
   for (const k in sets) if (old[k] in sets[k]) pick[k] = old[k];
-  if (Array.isArray(old.kept)) kept = old.kept.filter(k => k in TRACKS);
+  if (Array.isArray(old.kept)) kept = old.kept.map(k => k in TRACKS ? 'track ' + k : k).filter(k => ROWS.includes(k));
 } catch (e) {}
-for (const [id, o] of Object.entries(TRACKS)) {
-  const row = document.createElement('div'), d = document.createElement('div'), b = document.createElement('b'), n = document.createElement('span'), p = document.createElement('button'), k = document.createElement('button');
-  row.className = 'track'; b.textContent = o.name; n.textContent = o.note; d.append(b, n); p.id = 't-' + id; k.id = 'k-' + id; k.setAttribute('aria-label', 'Keep ' + o.name);
-  p.onclick = () => playTrack(id);
-  k.onclick = () => { kept = kept.includes(id) ? kept.filter(x => x !== id) : [...kept, id]; marks(); show(); };
-  row.append(d, p, k); $('tracks').append(row);
+for (const row of ROWS) {
+  const [kind, id] = row.split(' '), o = (kind === 'track' ? TRACKS : VOICES)[id], key = kind + '-' + id;
+  const el = document.createElement('div'), d = document.createElement('div'), b = document.createElement('b'), n = document.createElement('span'), p = document.createElement('button'), k = document.createElement('button');
+  el.className = 'track'; b.textContent = o.name; n.textContent = o.note; d.append(b, n); p.id = 'p-' + key; k.id = 'k-' + key; k.setAttribute('aria-label', 'Keep ' + o.name);
+  p.onclick = () => playRow(row);
+  k.onclick = () => { kept = kept.includes(row) ? kept.filter(x => x !== row) : [...kept, row]; marks(); show(); };
+  el.append(d, p, k); $(kind === 'track' ? 'tracks' : 'voices-' + o.set).append(el);
 }
 marks();
 options('level', 'level', LEVEL); options('beat', 'beat', BEAT);
-options('voices', 'voice', VOICES, true); options('tones', 'tone', TONES, true);
+options('tones', 'tone', TONES, true);
 options('pause', 'pause', PAUSES); options('rain', 'rain', RAIN); options('screen', 'screen', SCREEN);
-show(); voiceReady();
+show();
 load('cues', [1, 2, 3, 4].map(i => `cues/${i}.mp3`)).catch(() => { $('lock').disabled = true; });
 
-$('play').onclick = () => playing ? halt() : playOpening();
+$('play').onclick = () => { wanted++; halt(); };
 $('dark').onclick = () => $('dark').classList.remove('on');
 $('lock').onclick = () => {
   if (!clips.cues) return;
