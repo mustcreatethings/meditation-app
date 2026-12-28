@@ -1,0 +1,53 @@
+/* Theme colors, generated from the design's themes.py. Each name is one theme. */
+@property --text{syntax:'<color>';inherits:true;initial-value:#000}
+@property --sub{syntax:'<color>';inherits:true;initial-value:#000}
+@property --edge{syntax:'<color>';inherits:true;initial-value:#000}
+@property --ink{syntax:'<color>';inherits:true;initial-value:#000}
+@property --dim{syntax:'<color>';inherits:true;initial-value:#000}
+@property --s0{syntax:'<color>';inherits:true;initial-value:#000}
+@property --s1{syntax:'<color>';inherits:true;initial-value:#000}
+@property --d0{syntax:'<color>';inherits:true;initial-value:#000}
+@property --d1{syntax:'<color>';inherits:true;initial-value:#000}
+@property --pt{syntax:'<color>';inherits:true;initial-value:#000}
+@property --pb{syntax:'<color>';inherits:true;initial-value:#000}
+@property --gl{syntax:'<color>';inherits:true;initial-value:#000}
+@property --dgl{syntax:'<color>';inherits:true;initial-value:#000}
+@property --k0{syntax:'<color>';inherits:true;initial-value:#000}
+@property --k1{syntax:'<color>';inherits:true;initial-value:#000}
+@property --k2{syntax:'<color>';inherits:true;initial-value:#000}
+@property --k3{syntax:'<color>';inherits:true;initial-value:#000}
+@property --n0{syntax:'<color>';inherits:true;initial-value:#000}
+@property --n1{syntax:'<color>';inherits:true;initial-value:#000}
+@property --n2{syntax:'<color>';inherits:true;initial-value:#000}
+@property --n3{syntax:'<color>';inherits:true;initial-value:#000}
+@property --h0{syntax:'<color>';inherits:true;initial-value:#000}
+@property --h1{syntax:'<color>';inherits:true;initial-value:#000}
+@property --h2{syntax:'<color>';inherits:true;initial-value:#000}
+@property --h3{syntax:'<color>';inherits:true;initial-value:#000}
+@property --g0{syntax:'<color>';inherits:true;initial-value:#000}
+@property --g1{syntax:'<color>';inherits:true;initial-value:#000}
+@property --g2{syntax:'<color>';inherits:true;initial-value:#000}
+@property --g3{syntax:'<color>';inherits:true;initial-value:#000}
+@property --e0{syntax:'<color>';inherits:true;initial-value:#000}
+@property --e1{syntax:'<color>';inherits:true;initial-value:#000}
+@property --e2{syntax:'<color>';inherits:true;initial-value:#000}
+@property --e3{syntax:'<color>';inherits:true;initial-value:#000}
+@property --f0{syntax:'<color>';inherits:true;initial-value:#000}
+@property --f1{syntax:'<color>';inherits:true;initial-value:#000}
+@property --f2{syntax:'<color>';inherits:true;initial-value:#000}
+@property --f3{syntax:'<color>';inherits:true;initial-value:#000}
+@property --c0{syntax:'<color>';inherits:true;initial-value:#000}
+@property --c1{syntax:'<color>';inherits:true;initial-value:#000}
+@property --c2{syntax:'<color>';inherits:true;initial-value:#000}
+@property --c3{syntax:'<color>';inherits:true;initial-value:#000}
+@property --m0{syntax:'<color>';inherits:true;initial-value:#000}
+@property --m1{syntax:'<color>';inherits:true;initial-value:#000}
+@property --w0{syntax:'<color>';inherits:true;initial-value:#000}
+@property --w1{syntax:'<color>';inherits:true;initial-value:#000}
+[data-theme="Moss"]{--text:#fbf7f2;--sub:#c2c6c3;--edge:#96a09e;--ink:#26332f;--dim:#979b9b;--s0:#f8eedc;--s1:#f8eedc;--d0:#858b80;--d1:#858b80;--pt:#30484a;--pb:#1c2b30;--gl:#f0dfc6;--dgl:#57645a;--q1:26%;--q2:50%;--k0:#8fa5a3;--n0:#14171c;--k1:#a6ae90;--n1:#202222;--k2:#cfbe93;--n2:#36332d;--k3:#ddb193;--n3:#473a35;--m0:#9cb8bf;--w0:#30393f;--m1:#cbb57f;--w1:#3d382d;--h0:#93a083;--g0:#81927a;--h1:#6b806f;--g1:#5c7368;--h2:#4a6360;--g2:#3c5454;--h3:#2b4145;--g3:#223438;--e0:#282c29;--f0:#212423;--e1:#171c1e;--f1:#121619;--e2:#0d1116;--f2:#0a0d12;--e3:#080a10;--f3:#06080e;--c0:#e6c58a;--c1:#8fb89c;--c2:#e8a88a;--c3:#a3c3cf}
+[data-theme="Shell"]{--text:#fbf7f2;--sub:#cac7d4;--edge:#a3a2bc;--ink:#3a3566;--dim:#9d9cac;--s0:#fef5f1;--s1:#fef5f1;--d0:#9e8991;--d1:#9e8991;--pt:#4b4c87;--pb:#2b2c57;--gl:#fbe8e6;--dgl:#7e5e6c;--q1:26%;--q2:50%;--k0:#b4b4e0;--n0:#171822;--k1:#cfbde3;--n1:#26242f;--k2:#ecc5d8;--n2:#3d353e;--k3:#f6d8cf;--n3:#4e4647;--m0:#a8bcec;--w0:#333a4b;--m1:#f2b8cf;--w1:#483943;--h0:#cbabd0;--g0:#b69dcb;--h1:#9d8cc4;--g1:#857bb5;--h2:#6766a3;--g2:#595a96;--h3:#474c86;--g3:#383d6b;--e0:#352e3c;--f0:#2b2632;--e1:#201e2c;--f1:#181723;--e2:#11111d;--f2:#0c0d16;--e3:#0a0b14;--f3:#07080e;--c0:#f7bccb;--c1:#a9b9f2;--c2:#fbe1c9;--c3:#caa6ea}
+[data-theme="Dusk"]{--text:#fbf7f2;--sub:#c4c0ce;--edge:#9995b2;--ink:#3d1f52;--dim:#9794a5;--s0:#ffebe1;--s1:#ffebe1;--d0:#a08c82;--d1:#a08c82;--pt:#373372;--pb:#1d1a47;--gl:#ffd9cb;--dgl:#80665a;--q1:26%;--q2:50%;--k0:#df7a92;--n0:#1c121a;--k1:#ec939d;--n1:#2b1d24;--k2:#f4b8b0;--n2:#3f3134;--k3:#cda2bf;--n3:#423642;--m0:#f6a88f;--w0:#493431;--m1:#cf7ba6;--w1:#3e2738;--h0:#9370a8;--g0:#7b619f;--h1:#5e4f95;--g1:#4e4489;--h2:#3b377b;--g2:#302d6b;--h3:#232058;--g3:#1c1b47;--e0:#282032;--f0:#211b2a;--e1:#151324;--f1:#11101d;--e2:#0c0c19;--f2:#090a14;--e3:#080912;--f3:#06070e;--c0:#ffa3a3;--c1:#a99bea;--c2:#ffd2a8;--c3:#e391c4}
+[data-theme="Desert"]{--text:#fbf7f2;--sub:#cabfc5;--edge:#a492a2;--ink:#3f2140;--dim:#9c949d;--s0:#feeecc;--s1:#feeecc;--d0:#9d8166;--d1:#9d8166;--pt:#4d2e53;--pb:#291a34;--gl:#fddda8;--dgl:#7b5534;--q1:26%;--q2:50%;--k0:#7f9fbf;--n0:#12161f;--k1:#b3b6ab;--n1:#222326;--k2:#ebc479;--n2:#3d3427;--k3:#ed9f5c;--n3:#4b3525;--m0:#a3b9c8;--w0:#323941;--m1:#f0b566;--w1:#483826;--h0:#d58254;--g0:#c06e54;--h1:#a65654;--g1:#8e4a56;--h2:#713b59;--g2:#5b3252;--h3:#40264a;--g3:#331f3c;--e0:#38251e;--f0:#2d1e1a;--e1:#211419;--f1:#191016;--e2:#120d15;--f2:#0c0a12;--e3:#090911;--f3:#07070e;--c0:#f3c76f;--c1:#90b5d8;--c2:#f2935d;--c3:#dca0ba}
+[data-theme="Reef"]{--text:#fbf7f2;--sub:#c2c2d0;--edge:#9498b6;--ink:#2e1f5e;--dim:#9595a6;--s0:#ffe8f1;--s1:#ffe8f1;--d0:#817397;--d1:#817397;--pt:#2e3a7a;--pb:#191e4a;--gl:#ffd2e2;--dgl:#504075;--q1:26%;--q2:50%;--k0:#4389b3;--n0:#0c141e;--k1:#5c82c3;--n1:#141b2a;--k2:#8f7dcd;--n2:#27233b;--k3:#d58abf;--n3:#442e42;--m0:#45a5b7;--w0:#18333d;--m1:#7c64cd;--w1:#272143;--h0:#a16cba;--g0:#8963b4;--h1:#6b58ad;--g1:#5851a0;--h2:#41498f;--g2:#343c7d;--h3:#242d66;--g3:#1d2452;--e0:#2b1f37;--f0:#231a2e;--e1:#171528;--f1:#121120;--e2:#0c0e1b;--f2:#0a0b15;--e3:#080912;--f3:#06070e;--c0:#f89fc3;--c1:#6cc6d8;--c2:#bba2f2;--c3:#ffd2b8}
+[data-theme="Tide"]{--text:#fbf7f2;--sub:#bdc6cc;--edge:#8ca0af;--ink:#12325a;--dim:#9199a6;--s0:#eef9f4;--s1:#eef9f4;--d0:#718d89;--d1:#718d89;--pt:#1c496c;--pb:#0f2748;--gl:#d8f0e8;--dgl:#39645e;--q1:26%;--q2:50%;--k0:#3563ac;--n0:#0b101d;--k1:#4d8bc6;--n1:#111c2b;--k2:#87bcd3;--n2:#25323d;--k3:#bfdfd2;--n3:#3e4848;--m0:#62b5b5;--w0:#20383c;--m1:#7c81d2;--w1:#272944;--h0:#6fafac;--g0:#599d9f;--h1:#3f8690;--g1:#347486;--h2:#265f79;--g2:#1e4f6c;--h3:#153b5b;--g3:#122f49;--e0:#1f2f33;--f0:#1a272b;--e1:#101d23;--f1:#0d161d;--e2:#0a1119;--f2:#080c13;--e3:#070a12;--f3:#06080e;--c0:#a9e2d1;--c1:#90a6f2;--c2:#f3e4b3;--c3:#5cc2d8}
+body{transition:--text .7s ease,--sub .7s ease,--edge .7s ease,--ink .7s ease,--dim .7s ease,--s0 .7s ease,--s1 .7s ease,--d0 .7s ease,--d1 .7s ease,--pt .7s ease,--pb .7s ease,--gl .7s ease,--dgl .7s ease,--k0 .7s ease,--k1 .7s ease,--k2 .7s ease,--k3 .7s ease,--n0 .7s ease,--n1 .7s ease,--n2 .7s ease,--n3 .7s ease,--h0 .7s ease,--h1 .7s ease,--h2 .7s ease,--h3 .7s ease,--g0 .7s ease,--g1 .7s ease,--g2 .7s ease,--g3 .7s ease,--e0 .7s ease,--e1 .7s ease,--e2 .7s ease,--e3 .7s ease,--f0 .7s ease,--f1 .7s ease,--f2 .7s ease,--f3 .7s ease,--c0 .7s ease,--c1 .7s ease,--c2 .7s ease,--c3 .7s ease,--m0 .7s ease,--m1 .7s ease,--w0 .7s ease,--w1 .7s ease}

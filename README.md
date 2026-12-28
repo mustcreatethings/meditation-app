@@ -2,7 +2,12 @@
 
 A personal meditation app for iPhone, published with GitHub Pages from `main`.
 
+- [Be Well](https://mustcreatethings.github.io/meditation-app/): the app. Open it in Safari, then Share, Add to Home Screen. Code is in `app/`, and `sw.js` keeps it on the phone for offline use.
 - [Audio test](https://mustcreatethings.github.io/meditation-app/audio-test/): checks whether sound keeps playing with the phone locked. Steps are in [audio-test/README.md](audio-test/README.md).
 - [Sounds](https://mustcreatethings.github.io/meditation-app/sounds/): six background tracks with binaural tones, and twelve voices to compare. Sources are in [sounds/CREDITS.md](sounds/CREDITS.md).
 
-The main address redirects to the test until the app itself lives here.
+## Changing the app
+
+- Sounds, voices, tones, lengths and themes are lists in `app/config.js`.
+- To publish a change, raise `VERSION` in both `app/config.js` and `sw.js`. If a sound or voice file changed, raise `AUDIO` in `sw.js` too. List any new file in `sw.js`.
+- Records are kept only on the phone. The rules for changing their format without losing any are at the top of `app/store.js`.

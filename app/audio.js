@@ -1,0 +1,209 @@
+// Builds a whole sit as one track before it starts, then plays it in a plain audio element. This is the method that kept
+// playing with the phone locked: no timers, no mixing and no second sound while the phone sleeps.
+//
+// To keep long sits light, the background is mixed once as a loop of whole seconds, and the track is a list of pieces
+// that point back at that loop. Only the parts with a voice or a fade are mixed separately.
+import { SOUNDS, VOICES, PITCHES } from './config.js';
+import { trackData } from './store.js';
+
+const PLAIN = 24000, MUSIC = 32000;  // samples per second
+const BED_LEVEL = 0.055, VOICE_LEVEL = 1.9, OPEN_AT = 6, FADE_IN = 4, FADE_OUT = 9;
+const breathe = () => new Promise((r) => setTimeout(r));
+const byId = (list, id) => list.find((x) => x.id === id) || list[0];
+
+async function decode(data, channels, rate) { return new OfflineAudioContext(channels, 1, rate).decodeAudioData(data); }
+async function fetched(path) { const r = await fetch(new URL('audio/' + path, import.meta.url)); if (!r.ok) throw Error(path + ' ' + r.status); return r.arrayBuffer(); }
+
+// ---- the background loop ----
+function makeRain(rate) {
+  const n = rate * 30, fade = rate * 4, a = new Float32Array(n + fade);
+  let low = 0;
+  for (let i = 0; i < a.length; i++) { low += 0.03 * (Math.random() * 2 - 1 - low); a[i] = low; }
+  return foldChannel(a, 0, n, fade);
+}
+// Blends what follows the loop's end into its start, so the repeat can't be heard.
+function foldChannel(x, skip, n, fade) {
+  const y = x.slice(skip, skip + n);
+  for (let i = 0; i < fade; i++) { const t = i / fade * Math.PI / 2; y[i] = y[i] * Math.sin(t) + x[skip + n + i] * Math.cos(t); }
+  return y;
+}
+async function bed(sound, track, rate) {
+  let ch = null, seconds = 1;
+  if (sound.bed === 'rain') { const r = makeRain(rate); ch = [r, r]; seconds = 30; }
+  else if (sound.bed || sound.id === 'mine') {
+    const data = sound.bed ? await fetched('beds/' + sound.bed + '.mp3') : await trackData(track);
+    if (!data) throw Error('That track is missing');
+    const b = await decode(data, 2, rate), skip = sound.bed ? 2400 : 0;
+    const fade = Math.floor(Math.min(rate * (sound.bed ? 1 : 3), b.length / 4)); seconds = Math.floor((b.length - 2 * skip - fade) / rate);
+    if (seconds < 1) throw Error('That track is too short');
+    ch = []; for (let c = 0; c < 2; c++) ch.push(foldChannel(b.getChannelData(Math.min(c, b.numberOfChannels - 1)), skip, seconds * rate, fade));
+  }
+  if (!ch) return { ch, seconds, gain: 0 };
+  let sum = 0, peak = 0, n = 0;
+  for (const x of ch) for (let i = 0; i < x.length; i += 7) { const v = Math.abs(x[i]); sum += v * v; n++; if (v > peak) peak = v; }
+  return { ch, seconds, gain: Math.min(BED_LEVEL / (Math.sqrt(sum / n) || 1), 0.7 / (peak || 1)) };
+}
+function secondOfTone(pairs, level, clear, rate) {
+  const s = [new Float32Array(rate), new Float32Array(rate)];
+  if (!pairs.length) return s;
+  const amp = (pairs.length > 1 ? 0.042 : 0.072) * level, beat = pairs[0][1] - pairs[0][0];
+  for (let i = 0; i < rate; i++) {
+    const pulse = clear ? 1 - 0.5 * (0.5 + 0.5 * Math.cos(2 * Math.PI * beat * i / rate)) : 1;  // a pulse in both ears, easier to hear
+    for (let c = 0; c < 2; c++) { let v = 0; for (const p of pairs) v += Math.sin(2 * Math.PI * p[c] * i / rate); s[c][i] = v * amp * pulse; }
+  }
+  return s;
+}
+let loopKey = '', loopHeld = null;
+async function loop(o, rate) {
+  const sound = byId(SOUNDS, o.sound), key = [sound.id, sound.id === 'mine' ? o.track + o.under : '', o.toneLevel, o.beat, o.pitch, rate].join();
+  if (key === loopKey && loopHeld) return loopHeld;
+  loopHeld = null;
+  const b = await bed(sound, o.track, rate), pairs = sound.pairs.length && byId(PITCHES, o.pitch).pairs || sound.pairs;
+  const tone = secondOfTone(sound.id === 'mine' && !o.under ? [] : pairs, o.toneLevel, o.beat === 'clear', rate), gain = b.gain * (sound.level || 1);
+  const pcm = new Int16Array(b.seconds * rate * 2);
+  for (let s = 0; s < b.seconds; s++) {
+    for (let i = 0, at = s * rate; i < rate; i++, at++) for (let c = 0; c < 2; c++) pcm[2 * at + c] = limit(tone[c][i] + (b.ch ? b.ch[c][at] * gain : 0)) * 32767;
+    if (s % 5 === 4) await breathe();
+  }
+  loopKey = key; return loopHeld = { pcm, seconds: b.seconds, blob: new Blob([pcm]) };
+}
+const limit = (v) => { const a = Math.abs(v); return a <= 0.75 ? v : Math.sign(v) * (0.75 + 0.24 * Math.tanh((a - 0.75) / 0.24)); };
+
+// ---- voices ----
+function bell(rate, strikes) {
+  const every = 5, ring = 14, x = new Float32Array(Math.round(rate * ((strikes - 1) * every + ring)));
+  for (let k = 0; k < strikes; k++) for (let i = 0, at = k * every * rate; i < ring * rate; i++, at++) {
+    const t = i / rate; let v = 0;
+    for (const [r, g, d] of [[1, 1, 4.2], [2.71, 0.4, 2.4], [5.15, 0.13, 1.1]]) v += g * Math.sin(2 * Math.PI * 262 * r * t) * Math.exp(-t / d);
+    x[at] += 0.2 * v * Math.min(1, t / 0.012) * Math.min(1, (ring - t) / 2);
+  }
+  return x;
+}
+const voices = {};
+async function voice(id, rate) {
+  const key = id + rate;
+  if (voices[key]) return voices[key];
+  if (id === 'none') return { open: [], checkin: null, close: null };
+  if (id === 'bell') { const one = bell(rate, 1); return voices[key] = { open: [one], checkin: one, close: bell(rate, 3) }; }
+  const clips = await Promise.all(['1', '2', '3', '4', '5', 'checkin', 'close'].map(async (f) => (await decode(await fetched('voices/' + id + '/' + f + '.mp3'), 1, rate)).getChannelData(0)));
+  return voices[key] = { open: clips.slice(0, 5), checkin: clips[5], close: clips[6] };
+}
+// Where each cue goes. The check-in is halfway, or a little later if the opening is still settling.
+export function plan(total, v, pause, rate) {
+  const cues = []; let at = OPEN_AT;
+  if (!v.close) return cues;
+  if (!v.open.length) return [{ clip: v.close, at: total - v.close.length / rate - 1 }];
+  for (const clip of v.open) { cues.push({ clip, at }); at += clip.length / rate + pause; }
+  const opened = at - pause, close = total - v.close.length / rate - FADE_OUT - 1, mid = Math.max(total / 2, opened + 30);
+  if (mid + v.checkin.length / rate + 20 < close) cues.push({ clip: v.checkin, at: mid });
+  cues.push({ clip: v.close, at: close });
+  return cues;
+}
+
+function header(bytes, rate) {
+  const h = new DataView(new ArrayBuffer(44)), text = (o, s) => [...s].forEach((c, i) => h.setUint8(o + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); h.setUint32(4, 36 + bytes, true); text(8, 'WAVEfmt ');
+  h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 2, true); h.setUint32(24, rate, true); h.setUint32(28, rate * 4, true);
+  h.setUint16(32, 4, true); h.setUint16(34, 16, true); text(36, 'data'); h.setUint32(40, bytes, true);
+  return h.buffer;
+}
+export async function build(o) {
+  const rate = o.sound === 'mine' ? MUSIC : PLAIN, total = o.minutes * 60;
+  const l = await loop(o, rate), v = await voice(byId(VOICES, o.voice).id, rate);
+  // With no sound and no voice, nothing would say that the time is up, so one bell does.
+  if (o.sound === 'none' && o.voice === 'none') v.close = bell(rate, 1);
+  const cues = plan(total, v, o.pause, rate);
+  // Whole-second spans that need mixing of their own, joined where they touch.
+  const spans = [[0, FADE_IN], ...cues.map((c) => [Math.floor(c.at), Math.ceil(c.at + c.clip.length / rate)]), [total - FADE_OUT, total]].sort((a, b) => a[0] - b[0]);
+  const own = [];
+  for (const s of spans) { const last = own[own.length - 1]; if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]); else own.push([...s]); }
+  const parts = [header(total * rate * 4, rate)], period = l.seconds * rate;
+  const plainUntil = (from, to) => {
+    while (from < to) { const off = from % l.seconds, n = Math.min(l.seconds - off, to - from); parts.push(n === l.seconds ? l.blob : l.blob.slice(off * rate * 4, (off + n) * rate * 4)); from += n; }
+  };
+  let at = 0;
+  for (const [a, b] of own) {
+    plainUntil(at, a);
+    const n = (b - a) * rate, from = a * rate, end = total * rate, talk = new Float32Array(n), pcm = new Int16Array(n * 2);
+    for (const c of cues) { const start = Math.round(c.at * rate) - from; for (let i = Math.max(0, -start); i < c.clip.length && start + i < n; i++) talk[start + i] += c.clip[i] * VOICE_LEVEL * o.voiceLevel; }
+    for (let i = 0; i < n; i++) {
+      const t = from + i, k = 2 * (t % period), g = Math.min(1, t / (FADE_IN * rate), (end - 1 - t) / (FADE_OUT * rate));
+      pcm[2 * i] = limit(l.pcm[k] / 32767 * g + talk[i]) * 32767; pcm[2 * i + 1] = limit(l.pcm[k + 1] / 32767 * g + talk[i]) * 32767;
+      if (i % (rate * 5) === 0) await breathe();
+    }
+    parts.push(new Blob([pcm])); at = b;
+  }
+  plainUntil(at, total);
+  return { blob: new Blob(parts, { type: 'audio/wav' }), total, cues: cues.map((c) => c.at) };
+}
+
+// ---- playing ----
+export const player = new Audio();
+player.preload = 'auto';
+let url = null, ready = null, run = 0;
+const keyOf = (o) => JSON.stringify([o.minutes, o.sound, o.sound === 'mine' ? [o.track, o.under] : 0, o.voice, o.pause, o.voiceLevel, o.toneLevel, o.beat, o.pitch]);
+let queue = Promise.resolve();
+// Mixes ahead of time while the choices are still on screen, so Begin starts at once. Builds run one after another.
+export function prepare(o) {
+  const key = keyOf(o);
+  if (ready && ready.key === key) return ready.job;
+  const mine = ready = { key, track: null, job: null };
+  mine.job = queue = queue.catch(() => {}).then(async () => { if (ready !== mine) throw Error('stale'); return mine.track = await build(o); });
+  mine.job.catch(() => { if (ready === mine) ready = null; });
+  return mine.job;
+}
+function use(blob, repeat) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); player.loop = repeat; player.src = url; }
+// Call from a tap. If the mix isn't ready, a silent track holds the iPhone's permission to play until it is.
+export async function begin(o, onBlocked) {
+  const mine = ++run, job = prepare(o), held = ready;
+  if (held && held.track) use(held.track.blob, false); else use(new Blob([header(PLAIN * 40, PLAIN), new Int16Array(PLAIN * 20)], { type: 'audio/wav' }), true);
+  let going = player.play();
+  if (!(held && held.track)) {
+    going.catch(() => {});
+    const t = await job;
+    if (mine !== run) return null;
+    use(t.blob, false); going = player.play();
+  }
+  try { await going; } catch (e) { if (mine === run) onBlocked(); }
+  return mine === run ? held.track : null;
+}
+// A few seconds of a sound, or the voice saying hello, when one is picked. Not started by a tap, so unlock() comes first.
+export async function sample(o, kind) {
+  const mine = ++run, rate = o.sound === 'mine' && kind === 'sound' ? MUSIC : PLAIN;
+  let pcm;
+  if (kind === 'voice') {
+    const x = o.voice === 'bell' ? bell(rate, 1) : (await decode(await fetched('voices/' + o.voice + '/hello.mp3'), 1, rate)).getChannelData(0);
+    pcm = new Int16Array(x.length * 2);
+    for (let i = 0; i < x.length; i++) pcm[2 * i] = pcm[2 * i + 1] = limit(x[i] * VOICE_LEVEL * o.voiceLevel) * 32767;
+  } else {
+    const job = queue = queue.catch(() => {}).then(() => { if (mine !== run) throw Error('stale'); return loop(o, rate); });
+    job.catch(() => {});
+    const l = await job, n = 9 * rate, all = l.pcm.length / 2;
+    pcm = new Int16Array(n * 2);
+    for (let i = 0; i < n; i++) { const g = Math.min(1, i / (0.6 * rate), (n - 1 - i) / (2.5 * rate)), k = 2 * (i % all); pcm[2 * i] = l.pcm[k] * g; pcm[2 * i + 1] = l.pcm[k + 1] * g; }
+  }
+  if (mine !== run) return;
+  use(new Blob([header(pcm.byteLength, rate), pcm], { type: 'audio/wav' }), false); await player.play();
+}
+// iPhone only lets a sound start by itself after the same player has once been started by a tap.
+export function unlock() { run++; use(new Blob([header(PLAIN / 5 * 4, PLAIN), new Int16Array(PLAIN / 5 * 2)], { type: 'audio/wav' }), false); player.play().catch(() => {}); }
+
+// Plays the background alone, on repeat, for trying the tone settings. Call from a tap.
+export async function listen(o) {
+  const mine = ++run;
+  if (!url || player.paused) { use(new Blob([header(PLAIN * 4, PLAIN), new Int16Array(PLAIN * 2)], { type: 'audio/wav' }), true); player.play().catch(() => {}); }
+  const rate = o.sound === 'mine' ? MUSIC : PLAIN, l = await loop(o, rate);
+  if (mine !== run) return;
+  // Repeating a file can leave a short gap, so the file itself holds a few minutes.
+  const times = Math.ceil(180 / l.seconds);
+  use(new Blob([header(l.blob.size * times, rate), ...Array(times).fill(l.blob)], { type: 'audio/wav' }), true); await player.play();
+}
+export const sounding = () => !player.loop && !!url;
+export function stop() { run++; player.pause(); player.removeAttribute('src'); player.load(); if (url) URL.revokeObjectURL(url); url = null; }
+
+export async function minutesOf(file) {
+  const a = new Audio(), u = URL.createObjectURL(file);
+  try {
+    return await new Promise((yes, no) => { a.onloadedmetadata = () => yes(a.duration / 60); a.onerror = () => no(Error('unreadable')); setTimeout(() => no(Error('unreadable')), 15000); a.preload = 'metadata'; a.src = u; a.load(); });
+  } finally { a.removeAttribute('src'); URL.revokeObjectURL(u); }
+}
