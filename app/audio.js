@@ -55,8 +55,9 @@ function makeTone(centers, o, rate) {
   return s;
 }
 let loopKey = '', loopHeld = null;
+const loopKeyOf = (o, rate) => [o.sound, o.sound === 'mine' ? o.track + o.under : '', o.toneLevel, o.tonePitch, o.toneBeat, o.toneClear, rate].join();
 async function loop(o, rate) {
-  const sound = byId(SOUNDS, o.sound), key = [sound.id, sound.id === 'mine' ? o.track + o.under : '', o.toneLevel, o.tonePitch, o.toneBeat, o.toneClear, rate].join();
+  const sound = byId(SOUNDS, o.sound), key = loopKeyOf(o, rate);
   if (key === loopKey && loopHeld) return loopHeld;
   loopHeld = null;
   const b = await bed(sound, o.track, rate), tone = makeTone(sound.id === 'mine' && !o.under ? [] : sound.tones, o, rate), gain = b.gain * (sound.level || 1);
@@ -152,9 +153,10 @@ export function prepare(o) {
   mine.job.catch(() => { if (ready === mine) ready = null; });
   return mine.job;
 }
-function use(blob, repeat) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); player.loop = repeat; player.src = url; }
+function use(blob, repeat) { backdrop = ''; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); player.loop = repeat; player.src = url; }
 // Call from a tap. If the mix isn't ready, a silent track holds the iPhone's permission to play until it is.
 export async function begin(o, onBlocked) {
+  quiet();
   const mine = ++run, job = prepare(o), held = ready;
   if (held && held.track) use(held.track.blob, false); else use(new Blob([header(PLAIN * 40, PLAIN), new Int16Array(PLAIN * 20)], { type: 'audio/wav' }), true);
   let going = player.play();
@@ -167,26 +169,59 @@ export async function begin(o, onBlocked) {
   try { await going; } catch (e) { if (mine === run) onBlocked(); }
   return mine === run ? held.track : null;
 }
-// A few seconds of a sound, or the voice saying hello, when one is picked. Not started by a tap, so unlock() comes first.
-export async function sample(o, kind) {
-  const mine = ++run, rate = o.sound === 'mine' && kind === 'sound' ? MUSIC : PLAIN;
-  let pcm;
-  if (kind === 'voice') {
-    const x = o.voice === 'bell' ? bell(rate, 1) : (await decode(await fetched('voices/' + o.voice + '/hello.mp3'), 1, rate)).getChannelData(0);
-    pcm = new Int16Array(x.length * 2);
-    for (let i = 0; i < x.length; i++) pcm[2 * i] = pcm[2 * i + 1] = limit(x[i] * VOICE_LEVEL * o.voiceLevel) * 32767;
-  } else {
-    const job = queue = queue.catch(() => {}).then(() => { if (mine !== run) throw Error('stale'); return loop(o, rate); });
-    job.catch(() => {});
-    const l = await job, n = 9 * rate, all = l.pcm.length / 2;
-    pcm = new Int16Array(n * 2);
-    for (let i = 0; i < n; i++) { const g = Math.min(1, i / (0.6 * rate), (n - 1 - i) / (2.5 * rate)), k = 2 * (i % all); pcm[2 * i] = l.pcm[k] * g; pcm[2 * i + 1] = l.pcm[k + 1] * g; }
-  }
-  if (mine !== run) return;
-  use(new Blob([header(pcm.byteLength, rate), pcm], { type: 'audio/wav' }), false); await player.play();
+// ---- trying sounds and voices on the setup screen ----
+// The background plays in the player, and a voice says hello over it through Web Audio, so changing the voice never touches the
+// background. Both are mixed at the levels a sit uses, because an iPhone ignores volume set on a player.
+let ctx = null, speaking = null, talk = 0, backdrop = '';
+const hasSound = (o) => o.sound !== 'none' && !(o.sound === 'mine' && !o.track);
+async function greeting(o, rate) {
+  const x = o.voice === 'bell' ? bell(rate, 1) : (await decode(await fetched('voices/' + o.voice + '/hello.mp3'), 1, rate)).getChannelData(0);
+  return x.map((v) => limit(v * VOICE_LEVEL * o.voiceLevel));
 }
-// iPhone only lets a sound start by itself after the same player has once been started by a tap.
-export function unlock() { run++; use(new Blob([header(PLAIN / 5 * 4, PLAIN), new Int16Array(PLAIN / 5 * 2)], { type: 'audio/wav' }), false); player.play().catch(() => {}); }
+function hush() {
+  talk++;
+  if (!speaking) return;
+  const { source, gain } = speaking, now = ctx.currentTime; speaking = null;
+  gain.gain.setValueAtTime(1, now); gain.gain.linearRampToValueAtTime(0, now + 0.06); source.stop(now + 0.07);
+}
+function quiet() { hush(); if (ctx) ctx.suspend().catch(() => {}); }
+export async function trySound(o) {
+  if (!hasSound(o)) { silence(); return; }
+  const rate = o.sound === 'mine' ? MUSIC : PLAIN, key = loopKeyOf(o, rate);
+  if (key === backdrop && !player.paused) return;
+  const mine = ++run, job = queue = queue.catch(() => {}).then(() => { if (mine !== run) throw Error('stale'); return loop(o, rate); });
+  const l = await job;
+  if (mine !== run) return;
+  const start = l.pcm.slice(0, rate * 2), times = Math.ceil(1800 / l.seconds);  // the first second fades in, then half an hour before it repeats
+  for (let i = 0; i < start.length; i++) start[i] *= (i >> 1) / rate;
+  use(new Blob([header(l.blob.size * times, rate), start, l.blob.slice(start.byteLength), ...Array(times - 1).fill(l.blob)], { type: 'audio/wav' }), true);
+  backdrop = key; await player.play();
+}
+export async function tryVoice(o) {
+  hush();
+  const mine = talk, over = hasSound(o);
+  if (o.voice === 'none') { if (!over) silence(); return; }
+  if (over) await trySound(o).catch(() => {});
+  if (mine !== talk) return;
+  if (over && ctx) {
+    if (ctx.state !== 'running') await ctx.resume();
+    const x = await greeting(o, ctx.sampleRate);
+    if (mine !== talk) return;
+    const b = ctx.createBuffer(1, x.length, ctx.sampleRate), source = ctx.createBufferSource(), gain = ctx.createGain();
+    b.copyToChannel(x, 0); source.buffer = b; source.connect(gain).connect(ctx.destination);
+    speaking = { source, gain }; source.onended = () => { if (speaking && speaking.source === source) speaking = null; };
+    source.start(); return;
+  }
+  const turn = ++run, x = await greeting(o, PLAIN), pcm = new Int16Array(x.length * 2);
+  if (mine !== talk || turn !== run) return;
+  for (let i = 0; i < x.length; i++) pcm[2 * i] = pcm[2 * i + 1] = x[i] * 32767;
+  use(new Blob([header(pcm.byteLength, PLAIN), pcm], { type: 'audio/wav' }), false); await player.play();
+}
+// iPhone only lets sound start by itself after a tap has once started it, so this is called from the tap that opens the setup screen.
+export function unlock() {
+  run++; use(new Blob([header(PLAIN / 5 * 4, PLAIN), new Int16Array(PLAIN / 5 * 2)], { type: 'audio/wav' }), false); player.play().catch(() => {});
+  try { ctx ||= new AudioContext(); ctx.resume().catch(() => {}); } catch (e) { ctx = null; }  // without it, a voice says hello on its own
+}
 
 // Plays the background alone, on repeat, for trying the tone settings. Call from a tap.
 export async function listen(o) {
@@ -199,7 +234,8 @@ export async function listen(o) {
   use(new Blob([header(l.blob.size * times, rate), ...Array(times).fill(l.blob)], { type: 'audio/wav' }), true); await player.play();
 }
 export const sounding = () => !player.loop && !!url;
-export function stop() { run++; player.pause(); player.removeAttribute('src'); player.load(); if (url) URL.revokeObjectURL(url); url = null; }
+function silence() { run++; backdrop = ''; player.pause(); player.removeAttribute('src'); player.load(); if (url) URL.revokeObjectURL(url); url = null; }
+export function stop() { quiet(); silence(); }
 
 export async function minutesOf(file) {
   const a = new Audio(), u = URL.createObjectURL(file);

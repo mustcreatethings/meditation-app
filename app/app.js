@@ -1,6 +1,6 @@
 import { VERSION, PITCHES, BEATS, TIMES, START_MINUTES, SOUNDS, VOICES, THEMES, MAX_PRACTICES, MAX_TRACK_MINUTES } from './config.js';
 import * as store from './store.js';
-import { prepare, begin, listen, sample, unlock, stop, player, sounding, minutesOf } from './audio.js';
+import { prepare, begin, listen, trySound, tryVoice, unlock, stop, player, sounding, minutesOf } from './audio.js';
 
 const $ = (id) => document.getElementById(id), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const iPhone = /iPhone|iPod|iPad/.test(navigator.userAgent), installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -76,12 +76,10 @@ function makeWheels() {
   soundWheel = wheel($('sound'), false, side, () => {}, (i) => { if (set.sound !== SOUNDS[i].id) { change({ sound: SOUNDS[i].id }); drawPlan(); taste('sound'); } mixSoon(); }, () => taste('sound'));
   voiceWheel = wheel($('voice'), false, side, () => {}, (i) => { if (set.voice !== VOICES[i].id) { change({ voice: VOICES[i].id }); drawPlan(); taste('voice'); } mixSoon(); }, () => taste('voice'));
 }
-// Lets Mike hear a sound or a voice as it is picked.
+// Plays a sound or a voice as it is picked. The sound carries on until Begin or another screen, and voices say hello over it.
 function taste(kind) {
   if (screen() !== 'start' || sit) return;
-  const o = choices();
-  if (o[kind] === 'none' || (kind === 'sound' && o.sound === 'mine' && !o.track)) { stop(); return; }
-  sample(o, kind).catch(() => {});  // a missed sample is not worth a message
+  (kind === 'sound' ? trySound : tryVoice)(choices()).catch(() => {});  // a missed sample is not worth a message
 }
 const trackNow = () => tracks.find((t) => t.id === set.track) || null;
 function drawPlan() {
@@ -342,7 +340,7 @@ addEventListener('focusout', () => setTimeout(() => scrollTo(0, 0), 50));
 
 let seenDay = store.dayKey(new Date());
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
+  if (document.hidden) { if (!sit && screen() === 'start') stop(); return; }
   keepAwake();
   if (sit && sounding() && player.ended) endSit(true); else if (sit && sounding() && player.paused) paused();
   const now = store.dayKey(new Date());
