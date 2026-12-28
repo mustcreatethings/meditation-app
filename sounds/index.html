@@ -63,7 +63,14 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.5 Nunito,system-
 </section>
 
 <section>
-<h2>Voices</h2>
+<h2>Dial in Onyx and Heart</h2>
+<p>Six versions of each. Each one changes one thing from the plain voice in the list below, except the last, which blends them.</p>
+<h3>Onyx</h3><div id="voices-onyx"></div>
+<h3>Heart</h3><div id="voices-heart"></div>
+</section>
+
+<section>
+<h2>All twelve voices</h2>
 <p>Twelve American voices read the same two parts of the opening. Tap Keep on the ones you like.</p>
 <h3>Male</h3><div id="voices-m"></div>
 <h3>Female</h3><div id="voices-f"></div>
@@ -128,6 +135,16 @@ const VOICES = {
   bella: { name: 'Bella', note: '', set: 'f' },
   sarah: { name: 'Sarah', note: '', set: 'f' }
 };
+const VERSIONS = {
+  'slower':   ['Slower', 'Slower words and longer pauses'],
+  'breath':   ['More breath', 'More air, less crisp'],
+  'deeper':   ['Deeper', 'Lower, with more chest'],
+  'steady':   ['Calmer pitch', 'Less rise and fall'],
+  'moving':   ['More movement', 'More rise and fall, a little faster'],
+  'all-soft': ['Soft blend', 'Some of everything: slower, deeper, more breath, calmer']
+};
+for (const [id, name] of [['onyx', 'Onyx'], ['heart', 'Heart']])
+  for (const v in VERSIONS) VOICES[id + '-' + v] = { name: name + ', ' + VERSIONS[v][0].toLowerCase(), label: VERSIONS[v][0], note: VERSIONS[v][1], set: id };
 const PAUSES = { 3: '3 s', 5: '5 s', 8: '8 s', 12: '12 s' }, RAIN = { 0: 'Off', 0.15: 'Soft', 0.35: 'As before' }, SCREEN = { off: 'Lock as usual', on: 'Keep it on' };
 const pick = { pause: '8', tone: 'deep', rain: '0.15', screen: 'off' };
 // Tones sit away from the pitches in their background, so the two don't beat against each other.
@@ -285,7 +302,7 @@ async function holdScreen() {
 function releaseScreen() { const w = wake; wake = null; if (w) w.release(); }
 function note(s) { if (wakeLog[wakeLog.length - 1] !== s) wakeLog.push(s); show(); }
 
-const keptNames = (kind, set) => kept.filter(r => r.startsWith(kind + ' ')).map(r => set[r.split(' ')[1]].name).join(', ') || 'none yet';
+const keptNames = (kind, set) => kept.filter(r => r.startsWith(kind + ' ')).map(r => set[r.split(' ')[1]].name).join('; ') || 'none yet';
 function show() {
   $('picks').textContent = [
     'Tracks kept: ' + keptNames('track', TRACKS), 'Voices kept: ' + keptNames('voice', VOICES), 'Collection tone: ' + LEVEL[pick.level] + ', beat: ' + BEAT[pick.beat],
@@ -321,7 +338,7 @@ try {
 for (const row of ROWS) {
   const [kind, id] = row.split(' '), o = (kind === 'track' ? TRACKS : VOICES)[id], key = kind + '-' + id;
   const el = document.createElement('div'), d = document.createElement('div'), b = document.createElement('b'), n = document.createElement('span'), p = document.createElement('button'), k = document.createElement('button');
-  el.className = 'track'; b.textContent = o.name; n.textContent = o.note; d.append(b, n); p.id = 'p-' + key; k.id = 'k-' + key; k.setAttribute('aria-label', 'Keep ' + o.name);
+  el.className = 'track'; b.textContent = o.label || o.name; n.textContent = o.note; d.append(b, n); p.id = 'p-' + key; k.id = 'k-' + key; k.setAttribute('aria-label', 'Keep ' + o.name);
   p.onclick = () => playRow(row);
   k.onclick = () => { kept = kept.includes(row) ? kept.filter(x => x !== row) : [...kept, row]; marks(); show(); };
   el.append(d, p, k); $(kind === 'track' ? 'tracks' : 'voices-' + o.set).append(el);
