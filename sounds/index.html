@@ -65,7 +65,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.5 Nunito,system-
 
 <section>
 <h2>Voices</h2>
-<p>All of them read the same lines. The new men and women come from a newer voice engine. The line under each name is the description it was given, so trust your ear over the words. Tap Keep on the ones that sound like a meditation teacher.</p>
+<p>The four you picked, recorded again without the static. All of them read the same lines.</p>
 <div id="people"></div>
 <h3 id="pl">Pause between parts, in the app</h3>
 <div class="row" role="radiogroup" aria-labelledby="pl" id="pause"></div>
@@ -114,28 +114,12 @@ const TONES = {
   pulsed:  { name: 'Layered with a pulse', note: 'The same, with a soft pulse added in both ears so the beat is easier to hear.', pairs: [[90, 94], [135, 139], [180, 184]], amp: .09, pulse: [4, .45] },
   none:    { name: 'No tone', note: 'Voice and rain only.', pairs: [], amp: 0 }
 };
-const GROUPS = { yours: 'The ones you kept, reworked', men: 'New men', women: 'New women' };
+const GROUPS = { voices: '' };
 const VOICES = {
-  'onyx-deeper':        { name: 'Onyx, deeper', note: 'You kept this one. Unchanged', set: 'yours' },
-  'onyx-moving':        { name: 'Onyx, more movement', note: 'You kept this one. Unchanged', set: 'yours' },
-  'r6-onyx':            { name: 'Onyx, deeper with more movement', note: 'New: your two picks combined', set: 'yours' },
-  'r6-heart':           { name: 'Heart, settled', note: 'Lower and calmer. Phrases now end low', set: 'yours' },
-  'r6-nova':            { name: 'Nova, settled', note: 'Lower, calmer, a little slower', set: 'yours' },
-  'r6-juniper':         { name: 'Juniper, settled', was: 'was Sarah', note: 'Lower, calmer, a little slower', set: 'yours' },
-  'r6-river':           { name: 'River, deeper with more movement', was: 'was Puck', note: 'Lower, with more chest', set: 'yours' },
-  'r6-cedar':           { name: 'Cedar, settled', was: 'was Michael', note: 'Deeper, and phrases end low', set: 'yours' },
-  'r6-new-ash': { name: 'Ash', note: 'Deep and warm, slightly weathered', set: 'men' },
-  'r6-new-flint': { name: 'Flint', note: 'Low and gravelly, older', set: 'men' },
-  'r6-new-cypress': { name: 'Cypress', note: 'Soft, warm, a little lighter', set: 'men' },
-  'r6-new-canyon': { name: 'Canyon', note: 'Black American man in his fifties. Deep, warm, resonant', set: 'men' },
-  'r6-new-moss': { name: 'Moss', note: 'Black American man in his forties. Soft and quiet', set: 'men' },
-  'r6-new-tide': { name: 'Tide', note: 'Calm, smooth, rounded', set: 'men' },
-  'r6-new-sage': { name: 'Sage', note: 'Low, warm, grounded', set: 'women' },
-  'r6-new-willow': { name: 'Willow', note: 'Gentle, slightly husky, older', set: 'women' },
-  'r6-new-fern': { name: 'Fern', note: 'Soft and rounded', set: 'women' },
-  'r6-new-wren': { name: 'Wren', note: 'Black American woman in her fifties. Rich, warm, low', set: 'women' },
-  'r6-new-indigo': { name: 'Indigo', note: 'Black American woman in her forties. Soft and smooth', set: 'women' },
-  'r6-new-marigold': { name: 'Marigold', note: 'Dark and velvety', set: 'women' },
+  'r7-heart':    { name: 'Heart', note: 'Straight from the engine, no effects', set: 'voices' },
+  'r7-onyx':     { name: 'Onyx', note: 'Straight from the engine, no effects', set: 'voices' },
+  'r7-flint':    { name: 'Flint', note: 'Straight from the engine, no effects', set: 'voices' },
+  'r7-marigold': { name: 'Marigold', note: 'Plainer and steadier, no effects', set: 'voices' }
 };
 const PAUSES = { 3: '3 s', 5: '5 s', 8: '8 s', 12: '12 s' }, RAIN = { 0: 'Off', 0.15: 'Soft', 0.35: 'As before' }, SCREEN = { off: 'Lock as usual', on: 'Keep it on' };
 const pick = { pause: '8', tone: 'deep', rain: '0.15', screen: 'off' };
@@ -329,7 +313,7 @@ try {
 } catch (e) {}
 for (const id in GROUPS) {
   const h = document.createElement('h3'), box = document.createElement('div');
-  h.textContent = GROUPS[id]; box.id = 'voices-' + id; $('people').append(h, box);
+  h.textContent = GROUPS[id]; h.hidden = !GROUPS[id]; box.id = 'voices-' + id; $('people').append(h, box);
 }
 for (const row of ROWS) {
   const [kind, id] = row.split(' '), o = (kind === 'track' ? TRACKS : VOICES)[id], key = kind + '-' + id;
