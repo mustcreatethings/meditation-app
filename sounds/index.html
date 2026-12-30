@@ -55,19 +55,17 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:400 15px/1.5 Nunito,system-
 <p>Use earbuds, one in each ear. Binaural beats can't be heard through the phone's own speaker.</p>
 
 <section>
-<h2>Binaural beats</h2>
-<p>Slow music, with each ear a few hertz apart. The notes move, so nothing holds on one hum. Tap Keep on the ones you like.</p>
+<h2>Finalists</h2>
+<p>If these are right, they go in the app.</p>
+<h3>Binaural beats</h3>
 <div id="tracks-beat"></div>
-</section>
-
-<section>
-<h2>Nature and bowls</h2>
-<p>Each one plays with the beat you choose here underneath it.</p>
-<h3 id="ul">Beat underneath</h3>
+<h3>Nature</h3>
+<div id="tracks-nature"></div>
+<h3 id="ul">Beat under the nature sounds</h3>
 <div class="row" role="radiogroup" aria-labelledby="ul" id="under"></div>
+<p>Steady hum is new. It stays on the same notes, and only its fullness shifts, slowly.</p>
 <h3 id="ll">How loud the beat is</h3>
 <div class="row" role="radiogroup" aria-labelledby="ll" id="level"></div>
-<div id="tracks-nature"></div>
 </section>
 
 <section>
@@ -139,27 +137,19 @@ const PAUSES = { 3: '3 s', 5: '5 s', 8: '8 s', 12: '12 s' }, RAIN = { 0: 'Off', 
 const pick = { pause: '8', tone: 'deep', rain: '0.15', screen: 'off' };
 // beat: a finished track from make_beats.py. real: a recording. Both kinds of file run on into their own start.
 const TRACKS = {
-  'deep-hum':      { name: 'Deep hum', note: 'Delta, 2 Hz. The lowest one. Slides slowly up and down', beat: true },
   'low-chords':    { name: 'Low chords', note: 'Delta, 3 Hz. Dark and slow', beat: true },
-  'warm-chords':   { name: 'Warm chords', note: 'Theta, 4 Hz. Low and full', beat: true },
   'ringing-bowls': { name: 'Ringing bowls', note: 'Theta, 6 Hz. Long rings over a quiet low note', beat: true },
-  'light-chords':  { name: 'Light chords', note: 'Alpha, 8 Hz. The middle of the range', beat: true },
-  'open-air':      { name: 'Open air', note: 'Alpha, 10 Hz. The highest and thinnest', beat: true },
+  'steady-hum':    { name: 'Steady hum', note: 'New. Delta, 2 Hz. Made to go under the nature sounds', beat: true },
   'forest':    { name: 'Forest', note: 'Birds in a woodland in central Europe', real: true },
   'trees':     { name: 'Wind in the trees', note: 'Woodland in England, a bird now and then', real: true },
-  'river':     { name: 'River', note: 'A wide stream, full and even', real: true },
-  'creek':     { name: 'Creek', note: 'Smaller and closer, more of a trickle', real: true },
-  'soft-rain': { name: 'Real rain', note: 'Steady rain in the Netherlands', real: true },
-  'rain':      { name: 'Rain', note: 'The one in the app now, made by computer' },
-  'bowls':     { name: 'Bowls', note: 'The one in the app now' }
+  'soft-rain': { name: 'Rain', note: 'The real recording', real: true },
+  'fire':      { name: 'Fire', note: 'New. A small fire crackling in a fireplace', real: true }
 };
-const UNDER = { none: 'No beat', ...Object.fromEntries(Object.entries(TRACKS).filter(([, o]) => o.beat).map(([k, o]) => [k, o.name])) };
-// Not on the page any more, but a pick made last time still shows in the list.
-const EARLIER = { 'track drone': 'Low drone', 'track pad': 'Warm pad', 'track tones': 'Tones only', 'track heavy-rain': 'Heavy rain' };
+const UNDER = { none: 'No beat', 'steady-hum': 'Steady hum', 'low-chords': 'Low chords', 'ringing-bowls': 'Ringing bowls' };
 const LEVEL = { '0.5': 'Soft', '1.0': 'Medium', '1.7': 'Strong' };
-Object.assign(pick, { level: '1.0', under: 'warm-chords' });
+Object.assign(pick, { level: '0.5', under: 'steady-hum' });
 const ROWS = [...Object.keys(TRACKS).map(k => 'track ' + k), ...Object.keys(VOICES).map(k => 'voice ' + k)];
-let kept = [], earlier = [], current = null, wanted = 0, bedCache = {};
+let kept = [], current = null, wanted = 0, bedCache = {};
 const out = new Audio(), clips = {};
 let playing = null, url = null, job = 0, rain = null, wake = null, wakeLog = [], lockReport = '';
 
@@ -214,8 +204,7 @@ async function load(key, files) {
 async function loadBed(id) {
   if (bedCache[id]) return bedCache[id];
   let ch;
-  if (id === 'rain') { rain = rain || makeRain(); const x = rain.map(v => v * .35); ch = [x, x]; }
-  else {
+  {
     const o = TRACKS[id], r = await fetch(`${o.beat ? 'beats' : 'beds'}/${id}.mp3`); if (!r.ok) throw Error(r.status);
     const b = await new OfflineAudioContext(2, 1, RATE).decodeAudioData(await r.arrayBuffer());
     const skip = 2400, fade = RATE, n = b.length - 2 * skip - fade, same = o.beat || o.real, gain = o.real ? 1.5 : 1;
@@ -310,11 +299,11 @@ const keptTracks = beat => Object.keys(TRACKS).filter(k => !!TRACKS[k].beat === 
 function show() {
   $('picks').textContent = [
     'Beats kept: ' + keptTracks(true), 'Sounds kept: ' + keptTracks(false), 'Beat underneath: ' + UNDER[pick.under] + (pick.under === 'none' ? '' : ', ' + LEVEL[pick.level].toLowerCase()),
-    earlier.length ? 'Kept last time: ' + earlier.map(k => EARLIER[k]).join('; ') : '', 'Voices kept: ' + keptNames('voice', VOICES), 'Pause: ' + pick.pause + ' s', 'Under the voice: ' + TONES[pick.tone].name, 'Rain under the voice: ' + RAIN[pick.rain],
+    'Voices kept: ' + keptNames('voice', VOICES), 'Pause: ' + pick.pause + ' s', 'Under the voice: ' + TONES[pick.tone].name, 'Rain under the voice: ' + RAIN[pick.rain],
     'Screen: ' + SCREEN[pick.screen] + (wakeLog.length ? ' (' + wakeLog.join(', ') + ')' : ''),
     lockReport, (navigator.standalone ? 'Home Screen' : 'Browser') + ', ' + (navigator.userAgent.match(/OS [\d_]+|Version\/[\d.]+/g) || ['unknown']).join(', ')
   ].filter(Boolean).join('\n');
-  try { localStorage.setItem('sounds-picks', JSON.stringify({ ...pick, kept: [...kept, ...earlier] })); } catch (e) {}
+  try { localStorage.setItem('sounds-picks', JSON.stringify({ ...pick, kept })); } catch (e) {}
 }
 function changed(name) {
   show();
@@ -338,7 +327,6 @@ function options(box, name, set, full) {
 try {
   const old = JSON.parse(localStorage.getItem('sounds-picks') || '{}'), sets = { pause: PAUSES, tone: TONES, rain: RAIN, screen: SCREEN, level: LEVEL, under: UNDER };
   for (const k in sets) if (old[k] in sets[k]) pick[k] = old[k];
-  if (Array.isArray(old.kept)) earlier = old.kept.filter(k => k in EARLIER);
   if (Array.isArray(old.kept)) kept = old.kept.map(k => k in TRACKS ? 'track ' + k : k).filter(k => ROWS.includes(k));
 } catch (e) {}
 for (const id in GROUPS) {
