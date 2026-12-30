@@ -1,6 +1,6 @@
 // The lists that are meant to change: sounds, voices, lengths and themes.
 // To add a sound or a voice, put its files in audio/, add a line here, and add the files to ../sw.js.
-export const VERSION = '27';
+export const VERSION = '28';
 
 export const TIMES = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90];
 export const START_MINUTES = 10;
@@ -10,7 +10,7 @@ export const START_MINUTES = 10;
 export const SOUNDS = [
   { id: 'none', name: 'No sound' },
   { id: 'forest', name: 'Forest', group: 'Nature', bed: 'forest', real: true, level: 0.6 },
-  { id: 'trees', name: 'Wind in the trees', group: 'Nature', bed: 'trees', real: true, level: 0.91 },
+  { id: 'trees', name: 'Wind', group: 'Nature', bed: 'trees', real: true, level: 0.91 },
   { id: 'soft-rain', name: 'Rain', group: 'Nature', bed: 'soft-rain', real: true, level: 0.76 },
   { id: 'fire', name: 'Fire', group: 'Nature', bed: 'fire', real: true },
   { id: 'low-chords', name: 'Low chords', group: 'Binaural, for earbuds', beat: 'low-chords' },
