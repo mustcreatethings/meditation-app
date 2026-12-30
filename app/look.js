@@ -1,7 +1,7 @@
 // The sky, the grain and the three pebbles, drawn on the graphics chip behind the first, setup and sit screens.
 // A pebble is a radius that changes with the angle. Its numbers drift at slow speeds that never line up, so the group doesn't visibly repeat.
 // The words are ordinary page text on top. A phone that can't do this gets still pebbles from style.css.
-const GRAIN = 0.16, SKY_GRAIN = 16;  // Mike picked "Barely there". It also keeps the color fades free of bands.
+const GRAIN = 0.2, SKY_GRAIN = 19;  // Step 2 of five that Mike saw. Step 3, "too much" on a computer, was 0.24 and 22; step 1 was 0.16 and 16.
 const N = 512, S = Math.sin;
 
 const VERT = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';

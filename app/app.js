@@ -23,7 +23,7 @@ function go(to) {
   editing = null; unpick();
   if (!sit && screen() === 'start') stop();
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
-  if (to === 'cal' && screen() !== 'setup' && screen() !== 'settings') { month = 0; day = store.dayKey(new Date()); }
+  if (to === 'cal' && screen() !== 'setup') { month = 0; day = store.dayKey(new Date()); }
   stage.dataset.screen = document.documentElement.dataset.screen = to;
   ({ cal: drawCalendar, setup: drawSetup, settings: drawSettings, music: drawTracks, start: mixSoon })[to]?.();
 }
@@ -147,7 +147,7 @@ async function startSit() {
   sit = { id: 's-' + now.getTime().toString(36), day: store.dayKey(now), started: now.toISOString(), minutes, sound: o.sound, voice: o.voice, seconds: 0 };
   noteProgress(); go('sit'); showEnding(false); keepAwake();
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: 'Be Well', artist: SOUNDS[byId(SOUNDS, o.sound)].name, artwork: [{ src: new URL('icon-512.png', import.meta.url).href, sizes: '512x512', type: 'image/png' }] });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: 'Be Well', artist: SOUNDS[byId(SOUNDS, o.sound)].name, artwork: [{ src: new URL('icon-fern-512.png', import.meta.url).href, sizes: '512x512', type: 'image/png' }] });
     // No skipping from the lock screen: one bump would jump past the check-in.
     for (const a of ['seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack']) try { navigator.mediaSession.setActionHandler(a, null); } catch (e) { /* not offered here */ }
   }
@@ -300,11 +300,11 @@ function drawSettings() {
     say(ok ? 'Restored. Nothing already on this phone was removed.' : 'That file is not a Be Well backup.');
   } });
   $('settings').replaceChildren(
-    el('button', { className: 'row', role: 'switch', 'aria-checked': !!set.awake, onclick: () => { change({ awake: !set.awake }); drawSettings(); } }, el('span', { className: 'name' }, 'Keep the screen on'), el('span', { className: 'switch' })),
-    el('h2', {}, 'Backup'),
+    el('section', {}, el('button', { className: 'row', role: 'switch', 'aria-checked': !!set.awake, onclick: () => { change({ awake: !set.awake }); drawSettings(); } }, el('span', { className: 'name' }, 'Keep the screen on'), el('span', { className: 'switch' }))),
+    el('section', {}, el('h2', {}, 'Backup'),
     el('p', {}, 'Your records are only on this phone. Deleting Be Well from the Home Screen deletes them, so save a backup first. Your own music is not included.'),
-    el('div', { className: 'choice' }, el('button', { className: 'pill', onclick: saveBackup }, 'Save a backup'), el('label', { className: 'pill file' }, 'Restore', file)),
-    el('p', { style: 'margin:26px 0 0' }, `Version ${VERSION}. ` + (offline ? 'Saved on this phone, so it works with no connection.' : 'Not saved for offline use yet.')));
+    el('div', { className: 'choice' }, el('button', { className: 'pill', onclick: saveBackup }, 'Save a backup'), el('label', { className: 'pill file' }, 'Restore', file))),
+    el('section', {}, el('p', { className: 'version' }, `Version ${VERSION}. ` + (offline ? 'Saved on this phone, so it works with no connection.' : 'Not saved for offline use yet.'))));
 }
 async function saveBackup() {
   const f = store.backup();
@@ -318,7 +318,7 @@ let last = 0, leftHello = screen() === 'hello' ? null : -1e9;
 function frame(now) {
   requestAnimationFrame(frame);
   const sitting = screen() === 'sit';
-  if (!sitting && !['hello', 'home', 'start', 'setup'].includes(screen())) return;
+  if (!sitting && !['hello', 'home', 'start', 'settings'].includes(screen())) return;
   // The sit moves slowest and lasts longest, so it draws less often to go easy on the battery.
   if (now - last < (calm.matches ? 250 : sitting ? 48 : 30)) return;
   last = now;
@@ -346,7 +346,8 @@ function swipe(e, act) {
 }
 swipe(document.querySelector('.cal'), (w) => ({ down: () => go('home'), left: DO.later, right: DO.earlier })[w]?.());
 for (const k of ['sound', 'voice']) swipe($('pick-' + k), (w) => { if (w === 'down') unpick(); });
-swipe(document.querySelector('.setup'), (w) => ({ down: () => go('cal'), left: () => turn(1), right: () => turn(-1) })[w]?.());
+swipe(document.querySelector('.setup'), (w) => { if (w === 'down') go('cal'); });
+swipe(document.querySelector('.settings'), (w) => { if (w === 'down') go('home'); });
 addEventListener('focusout', () => setTimeout(() => scrollTo(0, 0), 50));
 
 let seenDay = store.dayKey(new Date());
@@ -367,7 +368,7 @@ $('ending').inert = true;
 store.whenSaveFails(() => say('That could not be saved. The phone may be out of space.'));
 const opened = Date.now();
 await store.load(); set = store.doc.settings;
-if (!THEMES.includes(set.theme)) set.theme = THEMES[0];
+if (!THEMES.includes(set.theme)) set.theme = 'Fern';
 useTheme(set.theme); makeWheel(); recover(); await readTracks(); drawPlan();
 setTimeout(() => { if (screen() === 'hello') go('home'); }, Math.max(0, 2500 - (Date.now() - opened)));
 
