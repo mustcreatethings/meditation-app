@@ -10,14 +10,14 @@
 //   - A day with nothing logged has no entry. The app never records a miss.
 // The document is saved twice (IndexedDB and localStorage) and the copy with the higher rev wins when the app opens.
 // The state at the start of each day of use is also kept, for the last 14 of them.
-const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 4;
+const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 5;
 export const MEDITATE = 'meditate';
 
 export const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 
 const fresh = () => ({
   app: 'be-well', schema: SCHEMA, rev: 0, practices: [], days: {}, sits: [],
-  settings: { theme: 'Fern', sound: 'none', voice: 'none', track: null, under: true, pause: 8, voiceLevel: 1, beatTrack: 'steady-hum', beatLevel: 0.5, awake: true },
+  settings: { theme: 'Fern', sound: 'none', voice: 'none', track: null, under: true, voiceLevel: 1, awake: true },
 });
 const isObject = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
@@ -34,6 +34,12 @@ function upgrade(doc) {
   if (!(doc.schema >= 4)) {  // Four voices left the list, so a last pick of one moves to the man or woman who stayed. Past sits keep their names.
     doc.settings.voice = { onyx: 'umbriel', flint: 'umbriel', heart: 'gacrux', marigold: 'gacrux' }[doc.settings.voice] || doc.settings.voice;
     doc.schema = 4;
+  }
+  if (!(doc.schema >= 5)) {  // One switch, under, replaced the choice of beat and its level. It used to be for My music only.
+    if (doc.settings.sound !== 'mine' && doc.settings.beatTrack === 'none') doc.settings.under = false;
+    else if (doc.settings.sound !== 'mine') doc.settings.under = true;
+    for (const k of ['beatTrack', 'beatLevel', 'pause']) delete doc.settings[k];
+    doc.schema = 5;
   }
   return doc;
 }

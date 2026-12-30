@@ -30,8 +30,8 @@ svg{display:block}
 .scr{position:absolute;inset:0;transition:transform .8s cubic-bezier(.3,.7,.2,1),opacity .9s ease,visibility 0s}
 .start>.back{background:linear-gradient(180deg,var(--k0) 0,var(--k1) calc(844px*.26),var(--k2) calc(844px*.5),var(--k3) calc(844px*.68))}
 .sheet{transform:translateY(900px);visibility:hidden;transition:transform .8s cubic-bezier(.3,.7,.2,1),visibility 0s .8s}
-[data-screen=cal] .cal,[data-screen=music] .music,[data-screen=setup] .setup,[data-screen=settings] .settings,[data-screen=tone] .tone{transform:none;visibility:visible;transition-delay:0s}
-[data-screen=cal] .start,[data-screen=music] .start,[data-screen=settings] .start,[data-screen=tone] .start{transform:translateY(-400px)}
+[data-screen=cal] .cal,[data-screen=music] .music,[data-screen=setup] .setup,[data-screen=settings] .settings{transform:none;visibility:visible;transition-delay:0s}
+[data-screen=cal] .start,[data-screen=music] .start,[data-screen=settings] .start{transform:translateY(-400px)}
 [data-screen=setup] .start{transform:translateY(-124px)}
 .ctl{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .5s ease,visibility 0s .5s}
 [data-screen=home] .first,[data-screen=start] .plan{opacity:1;visibility:visible;transition:opacity .8s ease .35s,visibility 0s}
@@ -52,11 +52,9 @@ svg{display:block}
 .pill.fill{background:var(--s0);border-color:var(--s0);color:var(--ink)}
 .up{position:absolute;left:7px;top:max(8px,calc(var(--top,env(safe-area-inset-top))/var(--s,1) - 4px));width:64px;height:64px;z-index:1}
 .up span{position:absolute;left:12px;top:12px;width:40px;height:40px;border-radius:20px;background:var(--pt);color:var(--text);display:flex;align-items:center;justify-content:center}
-.corner{position:absolute;right:7px;top:max(8px,calc(var(--top,env(safe-area-inset-top))/var(--s,1) - 4px));height:64px;padding:0 12px}
-.corner span{height:40px;padding:0 16px;border-radius:20px;background:var(--pt);color:var(--text);display:flex;align-items:center;font-size:16px;font-weight:500}
-.label{position:absolute;left:24px;right:24px;text-align:center;font-size:15px;line-height:20px;font-weight:400}
-.label button{height:44px;max-width:300px;margin:-12px 0;padding:0 12px;font-weight:500;text-decoration:underline;text-underline-offset:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.over-hills{color:var(--lab)}
+.choose{position:absolute;left:35px;width:320px;height:54px;padding:0 16px 0 22px;border-radius:27px;background:var(--pt);color:var(--text);display:flex;align-items:center;gap:8px;font-size:17px;font-weight:400;white-space:nowrap}
+.choose b{margin-left:auto;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.choose svg{flex:none}
 .note{position:absolute;left:32px;right:32px;top:756px;margin:0;text-align:center;font-size:15px;line-height:20px;font-weight:400}
 
 .wheel{position:absolute;scrollbar-width:none;cursor:grab;overscroll-behavior:contain}
@@ -69,8 +67,26 @@ svg{display:block}
 .unit{position:absolute;left:145px;top:344px;width:100px;text-align:center;font-size:19px;line-height:26px;font-weight:500;color:var(--ink);pointer-events:none;transition:opacity .35s ease}
 .names{left:0;width:390px;height:48px;display:flex;overflow:scroll hidden;scroll-snap-type:x mandatory;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
 .names::before,.names::after{content:'';flex:none;width:130px}
-.names small{position:absolute;left:0;right:0;top:33px;font-size:13px;line-height:15px}
 .names [data-i]{width:130px;text-align:center;font-size:19px;line-height:48px;font-weight:500;white-space:nowrap}
+
+/* The Sound and Voice panels slide over the lower part of the setup screen. The sound keeps playing behind them. */
+.shade{position:absolute;left:-1000px;right:-1000px;top:0;height:1300px;display:none}
+[data-pick] .shade{display:block}
+.chooser{position:absolute;left:0;right:0;bottom:0;padding:22px 24px 36px;border-radius:34px 34px 0 0;background:var(--pt);color:var(--text);touch-action:none;transform:translateY(110%);visibility:hidden;transition:transform .45s cubic-bezier(.3,.7,.2,1),visibility 0s .45s}
+.chooser::after{content:'';position:absolute;left:0;right:0;top:100%;height:500px;background:var(--pt)}
+[data-pick=sound] #pick-sound,[data-pick=voice] #pick-voice{transform:none;visibility:visible;transition-delay:0s}
+.chooser>.outline{position:absolute;left:20px;top:18px}
+.chooser h1{position:static;margin-bottom:14px}
+.chooser h2{margin:14px 0 8px;font:400 16px/22px Nunito,sans-serif;color:var(--sub)}
+.options{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.options .pill{padding:0 8px;color:var(--text)}
+.options.voices{grid-template-columns:1fr}
+.options.voices .pill{height:54px;border-radius:27px;padding:0 22px;justify-content:space-between}
+.options.voices em{font-style:normal;font-weight:400;font-size:16px}
+.options.levels{grid-template-columns:1fr 1fr 1fr}
+.options .pill[aria-pressed=true]{background:var(--s0);border-color:var(--s0);color:var(--ink)}
+.chooser .row{margin-top:8px}
+.chooser :disabled{opacity:.45}
 
 .cal,.setup{touch-action:none}
 .month{position:absolute;left:22px;right:22px;top:130px;height:44px;display:flex;justify-content:space-between}
@@ -108,8 +124,6 @@ svg{display:block}
 .list{position:absolute;left:24px;right:24px;top:500px}
 .head{height:20px;text-align:right;font-size:15px;line-height:20px;font-weight:400;color:var(--sub);margin-bottom:2px}
 .theme-name{position:absolute;left:56px;right:56px;top:8px;text-align:center;font-size:19px;line-height:28px;font-weight:500}
-.under-title{position:absolute;left:24px;right:24px;top:172px;margin:0;text-align:center;font-size:16px;line-height:22px;font-weight:400;color:var(--sub)}
-.tone .scroll{top:216px}
 form{display:flex;gap:8px;margin:14px 0 0}
 input[type=text]{flex:1;min-width:0;height:48px;padding:0 18px;border:1.5px solid var(--edge);border-radius:24px;background:none;color:var(--text);font:400 17px Nunito,sans-serif;-webkit-user-select:text;user-select:text;outline-offset:2px;-webkit-appearance:none;appearance:none}
 input::placeholder{color:var(--sub)}

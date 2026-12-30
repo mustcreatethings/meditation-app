@@ -3,7 +3,7 @@
 //
 // To keep long sits light, the background is mixed once as a loop of an even number of seconds, and the track is a list of pieces
 // that point back at that loop. Only the parts with a voice or a fade are mixed separately.
-import { SOUNDS, BEATS, VOICES } from './config.js';
+import { SOUNDS, VOICES, HUM, PAUSE } from './config.js';
 import { trackData } from './store.js';
 
 const PLAIN = 24000, MUSIC = 32000;  // samples per second
@@ -42,10 +42,10 @@ async function beatTrack(id, rate) {
   const b = await decode(await fetched('beats/' + id + '.mp3'), 2, rate), skip = Math.round(rate / 10);
   return [0, 1].map((c) => foldChannel(b.getChannelData(c), skip, LOOP * rate, rate, true));
 }
-// Which binaural track plays: the sound itself, or the one chosen to go underneath.
-const beatOf = (o) => { const s = byId(SOUNDS, o.sound); return s.beat || (s.id === 'none' || (s.id === 'mine' && !o.under) ? 'none' : byId(BEATS, o.beatTrack).id); };
+// Which binaural track plays: the sound itself, or the hum underneath.
+const beatOf = (o) => { const s = byId(SOUNDS, o.sound); return s.beat || (s.id === 'none' || !o.under ? 'none' : HUM.beat); };
 let loopKey = '', loopHeld = null;
-const loopKeyOf = (o, rate) => [o.sound, o.sound === 'mine' ? o.track : '', beatOf(o), byId(SOUNDS, o.sound).beat ? '' : o.beatLevel, rate].join();
+const loopKeyOf = (o, rate) => [o.sound, o.sound === 'mine' ? o.track : '', beatOf(o), rate].join();
 // The sound and the beat, mixed to repeat together. Each part goes round at its own length, and a part that is midway when the
 // loop ends is blended back into where it began.
 async function loop(o, rate) {
@@ -53,7 +53,7 @@ async function loop(o, rate) {
   if (key === loopKey && loopHeld) return loopHeld;
   loopHeld = null;
   const b = await bed(sound, o.track, rate), id = beatOf(o), layers = b ? [[b.ch, b.gain]] : [];
-  if (id !== 'none') layers.push([await beatTrack(id, rate), BEAT_LEVEL * (sound.beat ? 1 : o.beatLevel)]);
+  if (id !== 'none') layers.push([await beatTrack(id, rate), BEAT_LEVEL * (sound.beat ? 1 : HUM.level)]);
   const seconds = id === 'none' ? (b ? b.seconds : 2) : sound.id === 'mine' ? b.seconds : LOOP, total = seconds * rate, blend = Math.min(4, seconds / 4) * rate;
   const pcm = new Int16Array(total * 2);
   for (let s = 0; s < seconds; s++) {
@@ -115,7 +115,7 @@ export async function build(o) {
   const l = await loop(o, rate), v = await voice(byId(VOICES, o.voice).id, rate);
   // With no sound and no voice, nothing would say that the time is up, so one bell does.
   if (o.sound === 'none' && o.voice === 'none') v.close = bell(rate, 1);
-  const cues = plan(total, v, o.pause, rate);
+  const cues = plan(total, v, PAUSE, rate);
   // Whole-second spans that need mixing of their own, joined where they touch.
   const spans = [[0, FADE_IN], ...cues.map((c) => [Math.floor(c.at), Math.ceil(c.at + c.clip.length / rate)]), [total - FADE_OUT, total]].sort((a, b) => a[0] - b[0]);
   const own = [];
@@ -144,7 +144,7 @@ export async function build(o) {
 export const player = new Audio();
 player.preload = 'auto';
 let url = null, ready = null, run = 0;
-const keyOf = (o) => JSON.stringify([o.minutes, o.sound, o.sound === 'mine' ? [o.track, o.under] : 0, o.voice, o.pause, o.voiceLevel, o.beatTrack, o.beatLevel]);
+const keyOf = (o) => JSON.stringify([o.minutes, o.sound, o.sound === 'mine' ? o.track : 0, o.under, o.voice, o.voiceLevel]);
 let queue = Promise.resolve();
 // Mixes ahead of time while the choices are still on screen, so Begin starts at once. Builds run one after another.
 export function prepare(o) {
@@ -225,16 +225,6 @@ export function unlock() {
   try { ctx ||= new AudioContext(); ctx.resume().catch(() => {}); } catch (e) { ctx = null; }  // without it, a voice says hello on its own
 }
 
-// Plays the background alone, on repeat, for trying the beat settings. Call from a tap.
-export async function listen(o) {
-  const mine = ++run;
-  if (!url || player.paused) { use(new Blob([header(PLAIN * 4, PLAIN), new Int16Array(PLAIN * 2)], { type: 'audio/wav' }), true); player.play().catch(() => {}); }
-  const rate = o.sound === 'mine' ? MUSIC : PLAIN, l = await loop(o, rate);
-  if (mine !== run) return;
-  // Repeating a file can leave a short gap, so the file itself holds a few minutes.
-  const times = Math.ceil(180 / l.seconds);
-  use(new Blob([header(l.blob.size * times, rate), ...Array(times).fill(l.blob)], { type: 'audio/wav' }), true); await player.play();
-}
 export const sounding = () => !player.loop && !!url;
 function silence() { run++; backdrop = ''; player.pause(); player.removeAttribute('src'); player.load(); if (url) URL.revokeObjectURL(url); url = null; }
 export function stop() { quiet(); silence(); }

@@ -1,6 +1,6 @@
-import { VERSION, BEATS, BEAT_LEVELS, TIMES, START_MINUTES, SOUNDS, VOICES, THEMES, MAX_PRACTICES, MAX_TRACK_MINUTES } from './config.js';
+import { VERSION, TIMES, START_MINUTES, SOUNDS, VOICES, THEMES, MAX_PRACTICES, MAX_TRACK_MINUTES } from './config.js';
 import * as store from './store.js';
-import { prepare, begin, listen, trySound, tryVoice, unlock, stop, player, sounding, minutesOf } from './audio.js';
+import { prepare, begin, trySound, tryVoice, unlock, stop, player, sounding, minutesOf } from './audio.js';
 
 const $ = (id) => document.getElementById(id), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const iPhone = /iPhone|iPod|iPad/.test(navigator.userAgent), installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -19,12 +19,12 @@ function change(more) { Object.assign(set, more); store.save(); }
 // ---- screens ----
 const screen = () => stage.dataset.screen;
 function go(to) {
-  editing = null;
-  if (!sit && (listening || screen() === 'start')) { listening = false; stop(); }
+  editing = null; unpick();
+  if (!sit && screen() === 'start') stop();
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   if (to === 'cal' && screen() !== 'setup' && screen() !== 'settings') { month = 0; day = store.dayKey(new Date()); }
   stage.dataset.screen = document.documentElement.dataset.screen = to;
-  ({ cal: drawCalendar, setup: drawSetup, settings: drawSettings, music: drawTracks, tone: drawTone, start: mixSoon })[to]?.();
+  ({ cal: drawCalendar, setup: drawSetup, settings: drawSettings, music: drawTracks, start: mixSoon })[to]?.();
 }
 // The design is 390 by 844. A Safari tab is shorter than that, so it shrinks to fit.
 function fit() {
@@ -40,60 +40,90 @@ const SMALL = { w: Array(10).fill(600), l: [48, 110, 63, 49, 41, 75, 58, 54, 44,
 function ink(n, f) { const s = String(n); let x = 0; for (let i = 0; i < s.length - 1; i++) x += f.w[+s[i]]; return (f.l[+s[0]] + x + f.r[+s[s.length - 1]]) / 2000; }
 
 // Touch uses the browser's own scrolling, so it has the phone's normal glide. A mouse can also drag.
-function wheel(e, vertical, look, onMove, onRest, onTap) {
-  const step = 130, axis = vertical ? 'scrollTop' : 'scrollLeft', side = vertical ? 'top' : 'left', items = [...e.children];
+function wheel(e, look, onMove, onRest) {
+  const step = 130, items = [...e.children];
   let idle, from = null, moved = 0, goal = null, still = true;
-  const near = () => Math.max(0, Math.min(items.length - 1, Math.round(e[axis] / step)));
-  const paint = (busy) => items.forEach((x, i) => { const [t, o] = look(i - e[axis] / step, busy); x.style.setProperty('--t', t); x.style.setProperty('--o', o); });
+  const near = () => Math.max(0, Math.min(items.length - 1, Math.round(e.scrollTop / step)));
+  const paint = (busy) => items.forEach((x, i) => { const [t, o] = look(i - e.scrollTop / step, busy); x.style.setProperty('--t', t); x.style.setProperty('--o', o); });
   const rest = () => { still = true; goal = null; paint(false); onRest(near()); };
-  const to = (i, now) => { goal = Math.max(0, Math.min(items.length - 1, i)); if (goal === near() && still) { goal = null; return; } e.scrollTo({ [side]: goal * step, behavior: now || calm.matches ? 'auto' : 'smooth' }); };
+  const to = (i, now) => { goal = Math.max(0, Math.min(items.length - 1, i)); if (goal === near() && still) { goal = null; return; } e.scrollTo({ top: goal * step, behavior: now || calm.matches ? 'auto' : 'smooth' }); };
   e.addEventListener('scroll', () => { still = false; paint(true); onMove(); clearTimeout(idle); idle = setTimeout(rest, 300); });
-  e.addEventListener('pointerdown', (v) => { moved = 0; goal = null; if (v.pointerType === 'mouse') { from = { at: vertical ? v.clientY : v.clientX, pos: e[axis] }; e.style.scrollSnapType = 'none'; } });
-  addEventListener('pointermove', (v) => { if (!from) return; const by = (vertical ? v.clientY : v.clientX) - from.at; moved = Math.max(moved, Math.abs(by)); e[axis] = from.pos - by * 1.4; });
-  addEventListener('pointerup', () => { if (!from) return; from = null; if (moved > 6) e.scrollTo({ [side]: near() * step, behavior: 'smooth' }); setTimeout(() => { e.style.scrollSnapType = ''; }, 400); });
-  if (!vertical) {
-    e.addEventListener('click', (v) => { if (moved > 6) return; const i = items.findIndex((x) => x.contains(v.target)); if (i >= 0) { if (i === near() && still) onTap(); else to(i); } });
-    let hold = 0;
-    e.addEventListener('wheel', (v) => { if (Math.abs(v.deltaY) <= Math.abs(v.deltaX)) return; v.preventDefault(); if (v.timeStamp - hold < 260) return; hold = v.timeStamp; to(near() + Math.sign(v.deltaY)); }, { passive: false });
-  }
+  e.addEventListener('pointerdown', (v) => { moved = 0; goal = null; if (v.pointerType === 'mouse') { from = { at: v.clientY, pos: e.scrollTop }; e.style.scrollSnapType = 'none'; } });
+  addEventListener('pointermove', (v) => { if (!from) return; const by = v.clientY - from.at; moved = Math.max(moved, Math.abs(by)); e.scrollTop = from.pos - by * 1.4; });
+  addEventListener('pointerup', () => { if (!from) return; from = null; if (moved > 6) e.scrollTo({ top: near() * step, behavior: 'smooth' }); setTimeout(() => { e.style.scrollSnapType = ''; }, 400); });
   e.addEventListener('keydown', (v) => { const by = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[v.key]; if (by) { v.preventDefault(); to((goal ?? near()) + by); } });
   paint(false);
   return {
-    set: (i) => { goal = null; e.scrollTo({ [side]: i * step, behavior: 'auto' }); paint(false); },
+    set: (i) => { goal = null; e.scrollTo({ top: i * step, behavior: 'auto' }); paint(false); },
     step: (by) => to((goal ?? near()) + by),
     get: () => goal ?? near(),
   };
 }
-let timeWheel, soundWheel, voiceWheel;
+let timeWheel;
 const byId = (list, id) => Math.max(0, list.findIndex((x) => x.id === id));
-function makeWheels() {
+function makeWheel() {
   $('time').append(...TIMES.map((n) => { const i = el('i', {}, String(n)); i.style.left = (0.5 * String(n).split('').reduce((a, c) => a + BIG.w[+c], 0) / 1000 - ink(n, BIG)).toFixed(3) + 'em'; return el('div', { 'data-i': '' }, el('span', {}, i)); }));
-  for (const [id, list] of [['sound', SOUNDS], ['voice', VOICES]]) $(id).append(...list.map((x) => el('div', { 'data-i': '' }, el('span', {}, ...x.name.split(/(?=\()/).map((t, i) => i ? el('small', {}, t) : t)))));
-  timeWheel = wheel($('time'), true,
+  timeWheel = wheel($('time'),
     (d, busy) => { const a = Math.min(1.6, Math.abs(d)); return [`translateY(${(-d * 44).toFixed(1)}px) scale(${(1 - 0.5 * Math.min(1, a)).toFixed(3)})`, busy ? Math.max(0, 1 - 0.62 * a).toFixed(2) : a < 0.5 ? 1 : 0]; },
     () => { $('unit').style.opacity = 0; }, (i) => { $('unit').style.opacity = 1; minutes = TIMES[i]; drawPlan(); mixSoon(); });
-  const side = (d) => { const a = Math.min(1, Math.abs(d)); return [`scale(${(1 - 0.16 * a).toFixed(3)})`, (1 - 0.32 * a).toFixed(2)]; };
-  soundWheel = wheel($('sound'), false, side, () => {}, (i) => { if (set.sound !== SOUNDS[i].id) { change({ sound: SOUNDS[i].id }); drawPlan(); taste('sound'); } mixSoon(); }, () => taste('sound'));
-  voiceWheel = wheel($('voice'), false, side, () => {}, (i) => { if (set.voice !== VOICES[i].id) { change({ voice: VOICES[i].id }); drawPlan(); taste('voice'); } mixSoon(); }, () => taste('voice'));
 }
 // Plays a sound or a voice as it is picked. The sound carries on until Begin or another screen, and voices say hello over it.
 function taste(kind) {
-  if (screen() !== 'start' || sit) return;
+  if (!['start', 'music'].includes(screen()) || sit) return;
   (kind === 'sound' ? trySound : tryVoice)(choices()).catch(() => {});  // a missed sample is not worth a message
 }
 const trackNow = () => tracks.find((t) => t.id === set.track) || null;
 function drawPlan() {
-  const i = TIMES.indexOf(minutes), mine = set.sound === 'mine', t = trackNow();
+  const i = TIMES.indexOf(minutes);
   $('less').disabled = i === 0; $('more').disabled = i === TIMES.length - 1;
   $('time').setAttribute('aria-label', `Length, ${minutes} minutes. Scroll to change`);
-  $('sound').setAttribute('aria-label', `Sound, ${SOUNDS[byId(SOUNDS, set.sound)].name}. Scroll to change`);
-  $('voice').setAttribute('aria-label', `Voice, ${VOICES[byId(VOICES, set.voice)].name}. Scroll to change`);
-  $('tones').hidden = set.sound === 'none' || !!SOUNDS[byId(SOUNDS, set.sound)].beat; $('sound-label').hidden = mine; $('track-label').hidden = !mine; $('track-label').textContent = t ? 'Track: ' + t.name : 'Add a track';
+  $('sound').querySelector('b').textContent = set.sound === 'mine' && trackNow() ? trackNow().name : SOUNDS[byId(SOUNDS, set.sound)].name;
+  $('voice').querySelector('b').textContent = VOICES[byId(VOICES, set.voice)].name;
 }
-function plan() { minutes = START_MINUTES; timeWheel.set(TIMES.indexOf(minutes)); soundWheel.set(byId(SOUNDS, set.sound)); voiceWheel.set(byId(VOICES, set.voice)); drawPlan(); go('start'); unlock(); }
+function plan() { minutes = START_MINUTES; timeWheel.set(TIMES.indexOf(minutes)); drawPlan(); go('start'); unlock(); }
+
+// ---- the Sound and Voice panels ----
+const LEVELS = [[0.7, 'Softer'], [1, 'Medium'], [1.35, 'Louder']];
+const option = (on, act, ...kids) => el('button', { className: 'pill', 'aria-pressed': on, onclick: act }, ...kids);
+function pickSound(id) {
+  if (id === 'mine') { go('music'); if (trackNow()) useTrack(set.track); return; }
+  change({ sound: id }); drawSounds(); drawPlan(); taste('sound'); mixSoon();
+}
+function hum() { change({ under: !set.under }); drawSounds(); drawTracks(); if (set.sound !== 'none') taste('sound'); mixSoon(); }
+function drawSounds() {
+  const now = SOUNDS[byId(SOUNDS, set.sound)], out = [];
+  for (const group of ['Nature', 'Binaural, for earbuds', 'Other']) {
+    out.push(el('h2', {}, group), el('div', { className: 'options' }, ...SOUNDS.filter((x) => x.group === group).map((x) => option(x === now, () => pickSound(x.id), x.name))));
+    // Binaural sounds play on their own, so the hum has nothing to go under.
+    if (group === 'Nature') out.push(el('button', { className: 'row', role: 'switch', 'aria-checked': !!set.under, disabled: !!now.beat || now.id === 'none', onclick: hum }, el('span', { className: 'name' }, 'Soft hum underneath'), el('span', { className: 'switch' })));
+  }
+  redraw('sound-options', out);
+}
+function drawVoices() {
+  const now = VOICES[byId(VOICES, set.voice)], choose = (more) => { change(more); drawVoices(); drawPlan(); taste('voice'); mixSoon(); };
+  redraw('voice-options', [
+    el('div', { className: 'options voices' }, ...[...VOICES.filter((x) => x.id !== 'none'), VOICES[0]].map((x) => option(x === now, () => choose({ voice: x.id }), x.name, ...(x.who ? [el('em', {}, x.who)] : [])))),
+    el('h2', {}, 'How loud'),
+    el('div', { className: 'options levels' }, ...LEVELS.map(([v, name]) => { const b = option(set.voiceLevel === v, () => choose({ voiceLevel: v }), name); b.disabled = now.id === 'none'; return b; }))]);
+}
+// Draws a panel again without losing the place of someone using a keyboard or VoiceOver.
+function redraw(id, kids) {
+  const e = $(id), at = [...e.querySelectorAll('button')].indexOf(document.activeElement);
+  e.replaceChildren(...kids); if (at >= 0) e.querySelectorAll('button')[at]?.focus({ preventScroll: true });
+}
+function pick(kind) {
+  kind === 'sound' ? drawSounds() : drawVoices();
+  stage.dataset.pick = kind; $('pick-' + kind).inert = false; document.querySelector('.plan').inert = true;
+  $('pick-' + kind).querySelector('.outline').focus({ preventScroll: true });
+}
+function unpick() {
+  const kind = stage.dataset.pick; if (!kind) return;
+  delete stage.dataset.pick; $('pick-' + kind).inert = true; document.querySelector('.plan').inert = false; $(kind).focus({ preventScroll: true });
+}
+addEventListener('keydown', (e) => { if (e.key === 'Escape') unpick(); });
 
 // ---- the sit ----
-const choices = () => ({ minutes, sound: set.sound, track: trackNow()?.id || null, under: set.under, voice: set.voice, pause: set.pause, voiceLevel: set.voiceLevel, beatTrack: set.beatTrack, beatLevel: set.beatLevel });
+const choices = () => ({ minutes, sound: set.sound, track: trackNow()?.id || null, under: set.under, voice: set.voice, voiceLevel: set.voiceLevel });
 let mixTimer, wakeLock = null, sit = null, hush;
 function mixSoon() { clearTimeout(mixTimer); mixTimer = setTimeout(() => { if (screen() === 'start' && !sit && (set.sound !== 'mine' || trackNow())) prepare(choices()).catch(() => {}); }, 350); }
 
@@ -109,8 +139,7 @@ function letSleep() { const w = wakeLock; wakeLock = null; if (w) w.release().ca
 
 async function startSit() {
   minutes = TIMES[timeWheel.get()];
-  const sound = SOUNDS[soundWheel.get()].id, voice = VOICES[voiceWheel.get()].id;
-  if (sound !== set.sound || voice !== set.voice) change({ sound, voice });
+  const { sound } = set;
   drawPlan();
   if (sound === 'mine' && !trackNow()) { go('music'); return; }
   const o = choices(), now = new Date();
@@ -152,7 +181,7 @@ function endSit(finished) {
 }
 function showEnding(on, held) {
   clearTimeout(hush);
-  $('ending').classList.toggle('on', on); $('resume').hidden = !held; $('ending').inert = !on;
+  $('ending').classList.toggle('on', on); $('resume').hidden = !held; $('pause').hidden = held || !sounding(); $('ending').inert = !on;
   $('paused').textContent = held ? 'Paused' : ''; $('paused').classList.toggle('on', !!held);
   if (on && !held) hush = setTimeout(() => showEnding(false), 5000);
 }
@@ -167,6 +196,7 @@ player.addEventListener('playing', () => {
 });
 player.addEventListener('ended', () => endSit(true));
 $('wake').onclick = () => { if (player.paused && sounding()) paused(); else showEnding(!$('ending').classList.contains('on')); };
+$('pause').onclick = () => player.pause();
 $('end').onclick = () => endSit(false);
 $('resume').onclick = () => { player.play().catch(() => {}); keepAwake(); };
 
@@ -235,14 +265,15 @@ function drawSetup() {
 async function readTracks() { try { tracks = await store.tracks(); } catch (e) { tracks = []; } }
 function drawTracks() {
   $('tracks').replaceChildren(...tracks.map((t) => el('div', { className: 'row' },
-    el('button', { className: 'name', style: 'gap:16px', 'aria-pressed': t.id === set.track, onclick: () => { change({ track: t.id }); drawTracks(); drawPlan(); } }, el('span', { className: 'pick' }), el('span', { style: 'overflow:hidden;text-overflow:ellipsis' }, t.name)),
+    el('button', { className: 'name', style: 'gap:16px', 'aria-pressed': set.sound === 'mine' && t.id === set.track, onclick: () => useTrack(t.id) }, el('span', { className: 'pick' }), el('span', { style: 'overflow:hidden;text-overflow:ellipsis' }, t.name)),
     el('button', { className: 'pill', style: 'height:40px;padding:0 16px;font-size:15px', 'aria-label': 'Remove ' + t.name, onclick: async () => {
       try { await store.removeTrack(t.id); } catch (e) { say('That track could not be removed.'); return; }
-      await readTracks(); if (set.track === t.id) change({ track: tracks[0]?.id || null }); drawTracks(); drawPlan();
+      await readTracks(); if (set.track === t.id) { const mine = set.sound === 'mine'; change({ track: null, ...(mine ? { sound: 'none' } : {}) }); if (mine) taste('sound'); } drawTracks(); drawPlan();
     } }, 'Remove'))));
   $('under').setAttribute('aria-checked', !!set.under);
 }
-$('under').onclick = () => { change({ under: !set.under }); drawTracks(); };
+function useTrack(id) { change({ track: id, sound: 'mine' }); drawTracks(); drawPlan(); taste('sound'); }
+$('under').onclick = hum;
 $('file').onchange = async (e) => {
   const files = [...e.target.files]; e.target.value = '';
   for (const f of files) {
@@ -251,33 +282,14 @@ $('file').onchange = async (e) => {
       const long = await minutesOf(f);
       if (!(long <= MAX_TRACK_MINUTES)) { say(`${f.name} is too long. Tracks can be up to ${MAX_TRACK_MINUTES} minutes, and they repeat for the whole sit.`); continue; }
       const id = await store.addTrack(f.name.replace(/\.[^.]+$/, ''), await f.arrayBuffer());
-      await readTracks(); change({ track: id });
+      await readTracks(); useTrack(id);
     } catch (err) { say(err && err.name === 'QuotaExceededError' ? 'There is no room left on the phone for that track.' : `${f.name} could not be read. MP3, M4A and WAV files work.`); }
   }
   $('add-track').textContent = 'Add a track'; drawTracks(); drawPlan();
 };
 
 // ---- settings ----
-const PAUSES = [[3, '3 s'], [5, '5 s'], [8, '8 s'], [12, '12 s']], VOICE = [[0.7, 'Softer'], [1, 'Medium'], [1.35, 'Louder']];
-function choose(title, key, options, redraw) {
-  return [el('h2', { id: 'h-' + key }, title), el('div', { className: 'choice', role: 'radiogroup', 'aria-labelledby': 'h-' + key }, ...options.map(([v, name]) => el('button', { className: 'pill', role: 'radio', 'aria-checked': set[key] === v, onclick: () => { change({ [key]: v }); redraw(); if (listening) hear(); } }, name)))];
-}
-let offline = false, listening = false;
-function hear() {
-  listening = true; drawTone();
-  const o = choices(); if (o.sound === 'mine' && !o.track) o.sound = 'low-chords';
-  listen(o).catch(() => { listening = false; stop(); drawTone(); say('The sound could not be played.'); });
-}
-const USUAL = { beatTrack: 'steady-hum', beatLevel: 0.5 };
-function drawTone() {
-  const after = () => { drawTone(); if (listening) hear(); };
-  $('tone').replaceChildren(
-    ...choose('Beat underneath', 'beatTrack', BEATS.map((b) => [b.id, b.name]), drawTone), ...(set.beatTrack === 'none' ? [] : choose('How loud', 'beatLevel', BEAT_LEVELS, drawTone)),
-    el('div', { className: 'choice', style: 'margin-top:22px' },
-      el('button', { className: 'pill fill', style: 'min-width:120px', onclick: () => { if (listening) { listening = false; stop(); drawTone(); } else hear(); } }, listening ? 'Stop' : 'Listen'),
-      el('button', { className: 'pill', onclick: () => { change(USUAL); after(); } }, 'Reset')),
-    el('p', { style: 'margin-top:22px' }, 'Steady hum is 2 hertz, Low chords 3, and Ringing bowls 6. Use earbuds, one in each ear. The beat comes from the difference between them.'));
-}
+let offline = false;
 function drawSettings() {
   const file = el('input', { type: 'file', accept: '.json,application/json,text/plain', 'aria-label': 'Restore a backup', onchange: async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -285,8 +297,7 @@ function drawSettings() {
     say(ok ? 'Restored. Nothing already on this phone was removed.' : 'That file is not a Be Well backup.');
   } });
   $('settings').replaceChildren(
-    ...choose('Voice level', 'voiceLevel', VOICE, drawSettings), ...choose('Pause between opening parts', 'pause', PAUSES, drawSettings),
-    el('button', { className: 'row', role: 'switch', style: 'margin-top:20px', 'aria-checked': !!set.awake, onclick: () => { change({ awake: !set.awake }); drawSettings(); } }, el('span', { className: 'name' }, 'Keep the screen on'), el('span', { className: 'switch' })),
+    el('button', { className: 'row', role: 'switch', 'aria-checked': !!set.awake, onclick: () => { change({ awake: !set.awake }); drawSettings(); } }, el('span', { className: 'name' }, 'Keep the screen on'), el('span', { className: 'switch' })),
     el('h2', {}, 'Backup'),
     el('p', {}, 'Your records are only on this phone. Deleting Be Well from the Home Screen deletes them, so save a backup first. Your own music is not included.'),
     el('div', { className: 'choice' }, el('button', { className: 'pill', onclick: saveBackup }, 'Save a backup'), el('label', { className: 'pill file' }, 'Restore', file)),
@@ -326,7 +337,7 @@ function frame(now) {
 }
 
 // ---- taps and swipes ----
-const DO = { plan, begin: startSit, earlier: () => { month--; drawCalendar(); }, later: () => { month++; drawCalendar(); }, 'theme-before': () => turn(-1), 'theme-next': () => turn(1) };
+const DO = { 'pick-sound': () => pick('sound'), 'pick-voice': () => pick('voice'), unpick, plan, begin: startSit, earlier: () => { month--; drawCalendar(); }, later: () => { month++; drawCalendar(); }, 'theme-before': () => turn(-1), 'theme-next': () => turn(1) };
 stage.addEventListener('click', (e) => { const b = e.target.closest('[data-go],[data-do]'); if (b) b.dataset.go ? go(b.dataset.go) : DO[b.dataset.do](); });
 $('hello').onclick = () => screen() === 'hello' ? go('home') : plan();
 $('less').onclick = () => timeWheel.step(-1); $('more').onclick = () => timeWheel.step(1);
@@ -343,6 +354,7 @@ function swipe(e, act) {
   });
 }
 swipe(document.querySelector('.cal'), (w) => ({ down: () => go('home'), left: DO.later, right: DO.earlier })[w]?.());
+for (const k of ['sound', 'voice']) swipe($('pick-' + k), (w) => { if (w === 'down') unpick(); });
 swipe(document.querySelector('.setup'), (w) => ({ down: () => go('cal'), left: () => turn(1), right: () => turn(-1) })[w]?.());
 addEventListener('focusout', () => setTimeout(() => scrollTo(0, 0), 50));
 
@@ -365,7 +377,7 @@ store.whenSaveFails(() => say('That could not be saved. The phone may be out of 
 const opened = Date.now();
 await store.load(); set = store.doc.settings;
 if (!THEMES.includes(set.theme)) set.theme = THEMES[0];
-useTheme(set.theme); makeWheels(); recover(); await readTracks(); drawPlan();
+useTheme(set.theme); makeWheel(); recover(); await readTracks(); drawPlan();
 setTimeout(() => { if (screen() === 'hello') go('home'); }, Math.max(0, 2500 - (Date.now() - opened)));
 
 if ('serviceWorker' in navigator) {
