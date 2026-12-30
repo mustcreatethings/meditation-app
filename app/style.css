@@ -42,7 +42,7 @@ svg{display:block}
 .hello{position:absolute;inset:0;width:100%;opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s .9s}
 [data-screen=hello] .hello,[data-screen=home] .hello{opacity:1;visibility:visible;transition:opacity .9s ease,visibility 0s}
 .sit{color:#fbf7f2;opacity:0;visibility:hidden;transition:opacity .5s ease,visibility 0s .5s}
-[data-screen=sit] .sit{opacity:1;visibility:visible;transition:opacity 1.6s ease,visibility 0s}
+[data-screen=sit] .sit{opacity:1;visibility:visible;transition:opacity 4s ease-in-out,visibility 0s}
 .sit>.back{background:linear-gradient(180deg,var(--n0) 0,var(--n1) calc(844px*.22),var(--n2) calc(844px*.42),var(--n3) calc(844px*.68),var(--n4) 844px)}
 
 .big{position:absolute;left:85px;width:220px;height:56px;border-radius:28px;background:var(--s0);color:var(--ink);font-size:20px;font-weight:500}
@@ -87,8 +87,7 @@ svg{display:block}
 .options .pill{padding:0 8px;color:var(--text)}
 .options.none{grid-template-columns:1fr;margin-top:28px}
 .options.voices{grid-template-columns:1fr}
-.options.voices .pill{height:54px;border-radius:27px;padding:0 22px;justify-content:space-between}
-.options.voices em{font-style:normal;font-weight:400;font-size:16px}
+.options.voices .pill{height:54px;border-radius:27px}
 .options.levels{grid-template-columns:1fr 1fr 1fr}
 .options .pill[aria-pressed=true]{background:var(--s0);border-color:var(--s0);color:var(--ink)}
 .chooser .row{margin-top:8px}

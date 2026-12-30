@@ -1,6 +1,6 @@
 // The lists that are meant to change: sounds, voices, lengths and themes.
 // To add a sound or a voice, put its files in audio/, add a line here, and add the files to ../sw.js.
-export const VERSION = '28';
+export const VERSION = '29';
 
 export const TIMES = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90];
 export const START_MINUTES = 10;
@@ -24,9 +24,8 @@ export const PAUSE = 8;  // seconds between the parts of the opening
 // Change only the name to rename a voice: the id is its folder and is saved on the phone as the last pick.
 export const VOICES = [
   { id: 'none', name: 'No voice' },
-  { id: 'gacrux', name: 'Gacrux', who: 'Woman' },
-  { id: 'umbriel', name: 'Umbriel', who: 'Man' },
-  { id: 'monique', name: 'Monique (11.ai)', who: 'Woman' },  // ElevenLabs' free plan asks for "11.ai" or "elevenlabs.io" in the title. The full credit is in audio/CREDITS.md.
+  { id: 'umbriel', name: 'Umbriel' },
+  { id: 'monique', name: 'Monique (11.ai)' },  // ElevenLabs' free plan asks for "11.ai" or "elevenlabs.io" in the title. The full credit is in audio/CREDITS.md.
   { id: 'bell', name: 'Bell only' },
 ];
 

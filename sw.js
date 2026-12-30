@@ -2,7 +2,7 @@
 // To publish a change: raise VERSION here and in app/config.js. If a sound or voice file changed, raise AUDIO too.
 // /audio-test/ and /sounds/ share this web address, so this only answers for the files listed here and only
 // removes caches of its own.
-const VERSION = '28', AUDIO = '7';
+const VERSION = '29', AUDIO = '7';
 const APP = [
   './', 'manifest.webmanifest',
   'app/app.js', 'app/audio.js', 'app/config.js', 'app/look.js', 'app/store.js', 'app/style.css', 'app/themes.css',
@@ -12,7 +12,7 @@ const APP = [
 const SOUND = [
   ...['forest', 'trees', 'soft-rain', 'fire'].map((f) => `app/audio/beds/${f}.mp3`),
   ...['steady-hum', 'low-chords', 'ringing-bowls'].map((f) => `app/audio/beats/${f}.mp3`),
-  ...['gacrux', 'umbriel', 'monique'].flatMap((v) => ['greeting', '1', '2', '3', '4', '5', 'checkin', 'close'].map((f) => `app/audio/voices/${v}/${f}.mp3`)),
+  ...['umbriel', 'monique'].flatMap((v) => ['greeting', '1', '2', '3', '4', '5', 'checkin', 'close'].map((f) => `app/audio/voices/${v}/${f}.mp3`)),
 ];
 const CACHES = { ['be-well-app-' + VERSION]: APP, ['be-well-audio-' + AUDIO]: SOUND };
 const full = (f) => new URL(f, self.registration.scope).href;

@@ -10,7 +10,7 @@
 //   - A day with nothing logged has no entry. The app never records a miss.
 // The document is saved twice (IndexedDB and localStorage) and the copy with the higher rev wins when the app opens.
 // The state at the start of each day of use is also kept, for the last 14 of them.
-const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 8;
+const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 9;
 export const MEDITATE = 'meditate';
 
 export const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -52,6 +52,10 @@ function upgrade(doc) {
   if (!(doc.schema >= 8)) {  // My music left the app. Past sits keep what they played.
     if (doc.settings.sound === 'mine') doc.settings.sound = 'none';
     delete doc.settings.track; doc.schema = 8;
+  }
+  if (!(doc.schema >= 9)) {  // Gacrux left the list. Past sits keep the name.
+    if (doc.settings.voice === 'gacrux') doc.settings.voice = 'monique';
+    doc.schema = 9;
   }
   return doc;
 }

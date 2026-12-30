@@ -102,7 +102,7 @@ function drawSounds() {
 function drawVoices() {
   const now = VOICES[byId(VOICES, set.voice)], choose = (more) => { change(more); drawVoices(); drawPlan(); taste('voice'); mixSoon(); };
   redraw('voice-options', [
-    el('div', { className: 'options voices' }, ...[...VOICES.filter((x) => x.id !== 'none'), VOICES[0]].map((x) => option(x === now, () => choose({ voice: x.id }), x.name, ...(x.who ? [el('em', {}, x.who)] : [])))),
+    el('div', { className: 'options voices' }, ...[...VOICES.filter((x) => x.id !== 'none'), VOICES[0]].map((x) => option(x === now, () => choose({ voice: x.id }), x.name))),
     el('h2', {}, 'How loud'),
     el('div', { className: 'options levels' }, ...LEVELS.map(([v, name]) => { const b = option(set.voiceLevel === v, () => choose({ voiceLevel: v }), name); b.disabled = now.id === 'none'; return b; }))]);
 }
@@ -285,6 +285,7 @@ async function saveBackup() {
 // ---- the pebbles ----
 const day0 = scene($('day'), false), night0 = scene($('night'), true), scenes = [day0, night0], words = document.querySelector('.hello svg');
 let last = 0, leftHello = screen() === 'hello' ? null : -1e9;
+let satAt = null;
 function frame(now) {
   requestAnimationFrame(frame);
   const sitting = screen() === 'sit';
@@ -294,7 +295,10 @@ function frame(now) {
   last = now;
   if (leftHello === null && screen() !== 'hello') leftHello = now;
   const k = calm.matches ? 1 : leftHello === null ? 0 : Math.min(1, (now - leftHello) / 2600), open = 1 - (1 - k) ** 3, t = calm.matches ? 3 : now / 1000;
-  if (sitting) night0.draw(t); else { day0.draw(t, open); words.style.transform = open < 1 ? `translateY(${(56 * (1 - open)).toFixed(2)}px)` : ''; }
+  if (!sitting) satAt = null; else satAt ??= now;
+  // The pebbles take the same nine seconds as the sound: a slow start, then they spread as it comes back.
+  const u = calm.matches ? 1 : sitting ? Math.min(1, (now - satAt) / 9000) : 0;
+  if (sitting) night0.draw(t, 1, u * u * (3 - 2 * u)); else { day0.draw(t, open); words.style.transform = open < 1 ? `translateY(${(56 * (1 - open)).toFixed(2)}px)` : ''; }
 }
 
 // ---- taps and swipes ----
