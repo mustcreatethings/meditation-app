@@ -154,8 +154,10 @@ export function prepare(o) {
 function use(blob, repeat) { backdrop = ''; if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); player.loop = repeat; player.src = url; }
 // Call from a tap. If the mix isn't ready, a silent track holds the iPhone's permission to play until it is.
 export async function begin(o, onBlocked) {
-  quiet();
+  const key = loopKeyOf(o, PLAIN), over = hasSound(o) && backdrop === key && !player.paused && loopKey === key ? carry(loopHeld) : null;
+  if (!over) quiet();
   const mine = ++run, job = prepare(o), held = ready;
+  if (over) { await over; if (mine !== run) return null; }
   if (held && held.track) use(held.track.blob, false); else use(new Blob([header(PLAIN * 40, PLAIN), new Int16Array(PLAIN * 20)], { type: 'audio/wav' }), true);
   let going = player.play();
   if (!(held && held.track)) {
@@ -164,9 +166,47 @@ export async function begin(o, onBlocked) {
     if (mine !== run) return null;
     use(t.blob, false); going = player.play();
   }
-  try { await going; } catch (e) { if (mine === run) onBlocked(); }
+  try { await going; } catch (e) { if (mine === run) { drop(0.1); onBlocked(); } }
+  if (mine === run) meet(mine);
   return mine === run ? held.track : null;
 }
+// ---- from the setup screen into a sit ----
+// The player can't play two tracks, and an iPhone can't fade it, so between the background on the setup screen and the sit's own
+// track there was a silence. Web Audio carries the same background across it, from the same place in the loop, for as long as the
+// sit takes to load. Then it fades out exactly as the sit's track fades in, so the level holds.
+let bridge = null;
+const CARRY = 30;  // seconds of background ready to go. A sit takes a few seconds to mix at most.
+async function carry(l) {
+  if (!ctx) { quiet(); return; }
+  hush(0.5);
+  try {
+    if (ctx.state !== 'running') await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 400))]);
+    if (ctx.state !== 'running' || player.paused) return;
+    const n = CARRY * PLAIN, b = ctx.createBuffer(2, n, PLAIN), all = l.pcm.length / 2, a = b.getChannelData(0), c = b.getChannelData(1), at = Math.round((player.currentTime + 0.02) * PLAIN) % all;
+    for (let i = 0; i < n; i++) { const k = 2 * ((at + i) % all); a[i] = l.pcm[k] / 32767; c[i] = l.pcm[k + 1] / 32767; }
+    const source = ctx.createBufferSource(), gain = ctx.createGain(), now = ctx.currentTime;
+    source.buffer = b; source.connect(gain).connect(ctx.destination);
+    gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(1, now + 0.06); gain.gain.setValueAtTime(1, now + CARRY - 2); gain.gain.linearRampToValueAtTime(0, now + CARRY);
+    const me = bridge = { source, gain };
+    source.onended = () => { gain.disconnect(); if (bridge === me) bridge = null; if (!bridge && !speaking) ctx.suspend().catch(() => {}); };
+    source.start(); await new Promise((r) => setTimeout(r, 90));
+  } catch (e) { /* the sit still starts, after a short silence */ }
+}
+function drop(seconds) {
+  if (!bridge) return;
+  const { source, gain } = bridge, now = ctx.currentTime, v = gain.gain.value; bridge = null;
+  gain.gain.cancelScheduledValues(now); gain.gain.setValueAtTime(v, now); gain.gain.linearRampToValueAtTime(0, now + seconds); source.stop(now + seconds);
+}
+// Waits until the sit is really sounding, then fades the carried background out against the fade that is built into the sit's track.
+async function meet(mine) {
+  while (bridge && mine === run && !player.paused && !(player.currentTime > 0)) await new Promise((r) => setTimeout(r, 20));
+  if (!bridge || mine !== run || player.paused) return;
+  const from = Math.min(FADE_IN - 0.1, player.currentTime), left = FADE_IN - from, now = ctx.currentTime, { source, gain } = bridge;
+  const curve = Float32Array.from({ length: 65 }, (_, i) => { const g = (from + left * i / 64) / FADE_IN; return Math.sqrt(Math.max(0, 1 - g * g)); });
+  gain.gain.cancelScheduledValues(now); gain.gain.setValueCurveAtTime(curve, now, left); source.stop(now + left + 0.05);
+}
+player.addEventListener('pause', () => { if (sounding() && player.currentTime > 0) drop(0.1); });
+
 // ---- trying sounds and voices on the setup screen ----
 // The background plays in the player, and a voice says hello over it through Web Audio, so changing the voice never touches the
 // background. Both are mixed at the levels a sit uses, because an iPhone ignores volume set on a player.
@@ -176,13 +216,13 @@ async function greeting(o, rate) {
   const x = o.voice === 'bell' ? bell(rate, 1) : (await decode(await fetched('voices/' + o.voice + '/greeting.mp3'), 1, rate)).getChannelData(0);
   return x.map((v) => limit(v * VOICE_LEVEL * o.voiceLevel));
 }
-function hush() {
+function hush(fade = 0.06) {
   talk++;
   if (!speaking) return;
   const { source, gain } = speaking, now = ctx.currentTime; speaking = null;
-  gain.gain.setValueAtTime(1, now); gain.gain.linearRampToValueAtTime(0, now + 0.06); source.stop(now + 0.07);
+  gain.gain.setValueAtTime(1, now); gain.gain.linearRampToValueAtTime(0, now + fade); source.stop(now + fade + 0.01);
 }
-function quiet() { if (speaking) speaking.gain.disconnect(); hush(); if (ctx) ctx.suspend().catch(() => {}); }
+function quiet() { if (speaking) speaking.gain.disconnect(); hush(); if (bridge) { bridge.gain.disconnect(); bridge = null; } if (ctx) ctx.suspend().catch(() => {}); }
 export async function trySound(o) {
   if (!hasSound(o)) { silence(); return; }
   const rate = PLAIN, key = loopKeyOf(o, rate);
