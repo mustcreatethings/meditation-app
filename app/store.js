@@ -10,14 +10,14 @@
 //   - A day with nothing logged has no entry. The app never records a miss.
 // The document is saved twice (IndexedDB and localStorage) and the copy with the higher rev wins when the app opens.
 // The state at the start of each day of use is also kept, for the last 14 of them.
-const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 6;
+const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 7;
 export const MEDITATE = 'meditate';
 
 export const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 
 const fresh = () => ({
   app: 'be-well', schema: SCHEMA, rev: 0, practices: [], days: {}, sits: [],
-  settings: { theme: 'Coral', sound: 'none', voice: 'none', track: null, under: true, voiceLevel: 1, awake: true },
+  settings: { theme: 'Fern', sound: 'none', voice: 'none', track: null, under: true, voiceLevel: 1, awake: true },
 });
 const isObject = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
@@ -44,6 +44,10 @@ function upgrade(doc) {
   if (!(doc.schema >= 6)) {  // Four themes replaced nine, so a saved one moves to its nearest.
     doc.settings.theme = { Sage: 'Fern', Moss: 'Fern', Dawn: 'Coral', Shell: 'Coral', Reef: 'Coral', Dusk: 'Plum', Desert: 'Plum', Tide: 'Lagoon' }[doc.settings.theme] || doc.settings.theme;
     doc.schema = 6;
+  }
+  if (!(doc.schema >= 7)) {  // Coral left the list.
+    if (doc.settings.theme === 'Coral') doc.settings.theme = 'Fern';
+    doc.schema = 7;
   }
   return doc;
 }

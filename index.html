@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="Coral" data-screen="hello">
+<html lang="en" data-theme="Fern" data-screen="hello">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#c9cdf0">
+<meta name="theme-color" content="#8fab9c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Be Well">
@@ -18,7 +18,7 @@
 <script>
 // Before the first paint: the saved theme, and whether this was opened from the Home Screen icon.
 { const root = document.documentElement;
-  try { const t = JSON.parse(localStorage.getItem('be-well-records')).settings.theme; if (/^(Fern|Coral|Lagoon|Plum)$/.test(t)) root.dataset.theme = t; } catch (e) { /* first use */ }
+  try { const t = JSON.parse(localStorage.getItem('be-well-records')).settings.theme; if (/^(Fern|Lagoon|Plum)$/.test(t)) root.dataset.theme = t; } catch (e) { /* first use */ }
   if (navigator.standalone === true) root.classList.add('installed');
   // A reload, such as a new version taking over, goes to the first screen without playing the opening again.
   if (performance.getEntriesByType('navigation')[0]?.type === 'reload') root.dataset.screen = 'home'; }

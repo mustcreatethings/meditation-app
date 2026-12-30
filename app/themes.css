@@ -27,10 +27,6 @@
 [data-theme="Fern"]:is([data-screen=cal],[data-screen=music],[data-screen=settings]){--top-color:#3d594c;--bottom:#24382f}
 [data-theme="Fern"][data-screen=setup]{--top-color:#a0b7a1;--bottom:#24382f}
 [data-theme="Fern"][data-screen=sit]{--top-color:#22332e;--bottom:#192424}
-[data-theme="Coral"]{--text:#fbf7f2;--sub:#c9c7d7;--edge:#9a9abf;--ink:#231c55;--dim:#9a9abf;--s0:#fff6ee;--pt:#393e8c;--pb:#1f225a;--k0:#c9cdf0;--k1:#dcd3ea;--k2:#eed8dc;--g0:#4a50a8;--g1:#262a6b;--n0:#1b1b47;--n1:#202054;--n2:#2c3071;--n3:#1c204e;--n4:#121530;--c0:#ffb08f;--c1:#a9b9f7;--c2:#f3c4ea;--c3:#ffe0a8;--day:#c9cdf0 #dcd3ea #eed8dc #4a50a8 #262a6b #3b57d6 #ee5a34 #f0b9a4 #dfe3fb #ffdccb #fff8f1;--night:#1b1b47 #202054 #2c3071 #1c204e #121530 #3b57d6 #ee5a34 #a95b46 #5765a3 #ad6450 #5f6aa1;--top-color:#c9cdf0;--bottom:#262a6b}
-[data-theme="Coral"]:is([data-screen=cal],[data-screen=music],[data-screen=settings]){--top-color:#393e8c;--bottom:#1f225a}
-[data-theme="Coral"][data-screen=setup]{--top-color:#d6d1ec;--bottom:#1f225a}
-[data-theme="Coral"][data-screen=sit]{--top-color:#1b1b47;--bottom:#121530}
 [data-theme="Lagoon"]{--text:#fbf7f2;--sub:#becfd0;--edge:#85abb1;--ink:#0b3c4a;--dim:#85abb1;--s0:#fbfbe0;--pt:#0f5f70;--pb:#083c51;--k0:#f6f5c0;--k1:#c4e6b8;--k2:#6fcbb4;--g0:#137f8d;--g1:#0a4c66;--n0:#093241;--n1:#0a3c4e;--n2:#0c5267;--n3:#09384b;--n4:#08222e;--c0:#f5d36b;--c1:#8fe0d0;--c2:#b7c3fa;--c3:#f6b8a0;--day:#f6f5c0 #c4e6b8 #6fcbb4 #137f8d #0a4c66 #0c93a0 #f2b632 #a9dcb4 #d5f3dc #fbf6c4 #fdfce4;--night:#093241 #0a3c4e #0c5267 #09384b #08222e #0c93a0 #f2b632 #988c49 #408384 #ae934d #4a8586;--top-color:#f6f5c0;--bottom:#0a4c66}
 [data-theme="Lagoon"]:is([data-screen=cal],[data-screen=music],[data-screen=settings]){--top-color:#0f5f70;--bottom:#083c51}
 [data-theme="Lagoon"][data-screen=setup]{--top-color:#d5ebbb;--bottom:#083c51}
