@@ -23,26 +23,25 @@ svg{display:block}
 /* The design is drawn 390 by 844. The stage scales it to the phone; backgrounds run past its edges. */
 #stage{position:absolute;top:0;left:50%;width:390px;height:844px;margin-left:-195px;transform-origin:50% 0;transform:scale(var(--s,1))}
 .back{position:absolute;left:-1000px;right:-1000px;top:0;height:1300px}
+.start canvas,.sit canvas{position:absolute;top:0;display:block;pointer-events:none}
+.plain canvas,:not(.plain)>.still{display:none}
 .art{position:absolute;left:0;top:0;width:390px;height:844px;overflow:visible;pointer-events:none}
-.blob{position:absolute;border-radius:50%;pointer-events:none;-webkit-mask-image:radial-gradient(circle,rgba(0,0,0,.85),rgba(0,0,0,.45) 40%,transparent 71%);mask-image:radial-gradient(circle,rgba(0,0,0,.85),rgba(0,0,0,.45) 40%,transparent 71%)}
-.halo{position:absolute;pointer-events:none;-webkit-mask-image:radial-gradient(circle,rgba(0,0,0,.42) 0%,rgba(0,0,0,.27) 38%,rgba(0,0,0,.11) 60%,transparent 71%);mask-image:radial-gradient(circle,rgba(0,0,0,.42) 0%,rgba(0,0,0,.27) 38%,rgba(0,0,0,.11) 60%,transparent 71%)}
 
 .scr{position:absolute;inset:0;transition:transform .8s cubic-bezier(.3,.7,.2,1),opacity .9s ease,visibility 0s}
-.start>.back{background:linear-gradient(180deg,var(--k0) 0,var(--k1) calc(844px*.26),var(--k2) calc(844px*.5),var(--k3) calc(844px*.68))}
+.start>.back{background:linear-gradient(180deg,var(--k0) 0,var(--k1) calc(844px*.22),var(--k2) calc(844px*.42),var(--g0) calc(844px*.68),var(--g1) 844px)}
+.sheet::before{content:'';position:absolute;left:-1000px;right:-1000px;top:-40px;height:1340px;background:linear-gradient(180deg,var(--pt) 0,var(--pb) 884px)}
+.setup::before{left:0;right:0;top:312px;border-radius:34px 34px 0 0;background:linear-gradient(180deg,var(--pt) 0,var(--pb) 532px)}
 .sheet{transform:translateY(900px);visibility:hidden;transition:transform .8s cubic-bezier(.3,.7,.2,1),visibility 0s .8s}
 [data-screen=cal] .cal,[data-screen=music] .music,[data-screen=setup] .setup,[data-screen=settings] .settings{transform:none;visibility:visible;transition-delay:0s}
 [data-screen=cal] .start,[data-screen=music] .start,[data-screen=settings] .start{transform:translateY(-400px)}
 [data-screen=setup] .start{transform:translateY(-124px)}
 .ctl{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity .5s ease,visibility 0s .5s}
 [data-screen=home] .first,[data-screen=start] .plan{opacity:1;visibility:visible;transition:opacity .8s ease .35s,visibility 0s}
-.start .land,.start .sun,.hello svg{transition:transform 2.6s cubic-bezier(.25,.6,.2,1)}
-[data-screen=hello] .start .land{transform:translateY(360px)}
-[data-screen=hello] .start .sun,[data-screen=hello] .hello svg{transform:translateY(56px)}
 .hello{position:absolute;inset:0;width:100%;opacity:0;visibility:hidden;transition:opacity .9s ease,visibility 0s .9s}
 [data-screen=hello] .hello,[data-screen=home] .hello{opacity:1;visibility:visible;transition:opacity .9s ease,visibility 0s}
 .sit{opacity:0;visibility:hidden;transition:opacity .5s ease,visibility 0s .5s}
 [data-screen=sit] .sit{opacity:1;visibility:visible;transition:opacity 1.6s ease,visibility 0s}
-.sit>.back{background:linear-gradient(180deg,var(--n0) 0,var(--n1) calc(844px*.38),var(--n2) calc(844px*.62),var(--n3) calc(844px*.72))}
+.sit>.back{background:linear-gradient(180deg,var(--n0) 0,var(--n1) calc(844px*.22),var(--n2) calc(844px*.42),var(--n3) calc(844px*.68),var(--n4) 844px)}
 
 .big{position:absolute;left:85px;width:220px;height:56px;border-radius:28px;background:var(--s0);color:var(--ink);font-size:20px;font-weight:500}
 .round{position:absolute;top:462px;width:52px;height:52px;border-radius:26px;background:var(--s0);color:var(--ink);display:flex;align-items:center;justify-content:center;transition:opacity .3s}
@@ -52,7 +51,7 @@ svg{display:block}
 .pill.fill{background:var(--s0);border-color:var(--s0);color:var(--ink)}
 .up{position:absolute;left:7px;top:max(8px,calc(var(--top,env(safe-area-inset-top))/var(--s,1) - 4px));width:64px;height:64px;z-index:1}
 .up span{position:absolute;left:12px;top:12px;width:40px;height:40px;border-radius:20px;background:var(--pt);color:var(--text);display:flex;align-items:center;justify-content:center}
-.choose{position:absolute;left:35px;width:320px;height:54px;padding:0 16px 0 22px;border-radius:27px;background:var(--pt);color:var(--text);display:flex;align-items:center;gap:8px;font-size:17px;font-weight:400;white-space:nowrap}
+.choose{position:absolute;left:35px;width:320px;height:54px;padding:0 16px 0 22px;border-radius:27px;border:1.5px solid rgba(251,247,242,.55);color:var(--text);display:flex;align-items:center;gap:8px;font-size:17px;font-weight:400;white-space:nowrap}
 .choose b{margin-left:auto;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .choose svg{flex:none}
 .note{position:absolute;left:32px;right:32px;top:756px;margin:0;text-align:center;font-size:15px;line-height:20px;font-weight:400}
@@ -144,4 +143,4 @@ input::placeholder{color:var(--sub)}
 .paused.on{opacity:1}
 #toast{position:absolute;left:24px;right:24px;top:max(16px,calc(var(--top,env(safe-area-inset-top))/var(--s,1) + 8px));margin:auto;width:fit-content;max-width:342px;padding:12px 20px;border-radius:24px;background:var(--s0);color:var(--ink);font-size:16px;line-height:22px;font-weight:500;text-align:center;opacity:0;pointer-events:none;transition:opacity .3s;z-index:5}
 #toast.on{opacity:1}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}.start .sun,.hello svg{transform:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}

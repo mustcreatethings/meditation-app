@@ -10,7 +10,7 @@
 //   - A day with nothing logged has no entry. The app never records a miss.
 // The document is saved twice (IndexedDB and localStorage) and the copy with the higher rev wins when the app opens.
 // The state at the start of each day of use is also kept, for the last 14 of them.
-const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 5;
+const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 6;
 export const MEDITATE = 'meditate';
 
 export const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -40,6 +40,10 @@ function upgrade(doc) {
     else if (doc.settings.sound !== 'mine') doc.settings.under = true;
     for (const k of ['beatTrack', 'beatLevel', 'pause']) delete doc.settings[k];
     doc.schema = 5;
+  }
+  if (!(doc.schema >= 6)) {  // Four themes replaced nine, so a saved one moves to its nearest.
+    doc.settings.theme = { Sage: 'Fern', Moss: 'Fern', Dawn: 'Coral', Shell: 'Coral', Reef: 'Coral', Dusk: 'Plum', Desert: 'Plum', Tide: 'Lagoon' }[doc.settings.theme] || doc.settings.theme;
+    doc.schema = 6;
   }
   return doc;
 }

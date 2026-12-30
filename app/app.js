@@ -1,5 +1,6 @@
 import { VERSION, TIMES, START_MINUTES, SOUNDS, VOICES, THEMES, MAX_PRACTICES, MAX_TRACK_MINUTES } from './config.js';
 import * as store from './store.js';
+import { scene } from './look.js';
 import { prepare, begin, trySound, tryVoice, unlock, stop, player, sounding, minutesOf } from './audio.js';
 
 const $ = (id) => document.getElementById(id), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -29,7 +30,7 @@ function go(to) {
 // The design is 390 by 844. A Safari tab is shorter than that, so it shrinks to fit.
 function fit() {
   const { clientWidth: w, clientHeight: h } = document.body;
-  stage.style.setProperty('--s', Math.min(w / 390, h / 844).toFixed(4));
+  const s = Math.min(w / 390, h / 844); stage.style.setProperty('--s', s.toFixed(4)); for (const x of scenes) x.fit(w, h, s);
   document.documentElement.classList.toggle('below-status', installed && parseFloat(getComputedStyle($('inset')).paddingTop) === 0);
 }
 
@@ -233,7 +234,9 @@ function drawCalendar() {
 function plusIcon() { const s = shape('svg', { width: 20, height: 20, viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'aria-hidden': 'true' }); s.append(shape('path', { d: 'M3.5 10H16.5M10 3.5V16.5' })); return s; }
 
 // ---- practices and theme ----
-function useTheme(name) { document.documentElement.dataset.theme = name; $('theme').textContent = name; setTimeout(() => { document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--k0').trim(); }, 800); }
+let painted = false;
+function paintScenes() { for (const x of scenes) x.paint(painted && !calm.matches); painted = true; }
+function useTheme(name) { document.documentElement.dataset.theme = name; paintScenes(); $('theme').textContent = name; setTimeout(() => { document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--k0').trim(); }, 800); }
 function turn(by) { const t = THEMES[(THEMES.indexOf(set.theme) + by + THEMES.length) % THEMES.length]; change({ theme: t }); useTheme(t); }
 function nameForm(p) {
   const input = el('input', { type: 'text', id: 'name', maxLength: 18, placeholder: 'What is it?', 'aria-label': 'Name of the practice', value: p ? p.name : '', autocomplete: 'off', enterKeyHint: 'done' });
@@ -309,31 +312,19 @@ async function saveBackup() {
   const u = URL.createObjectURL(f), a = el('a', { href: u, download: f.name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
 }
 
-// ---- the pebble ----
-// The outline turns, bulges and drifts on speeds that never line up, so it does not visibly repeat. calm is 1 for the pebble that
-// holds the lettering or the number: it sways around its own shape, so the words always fit. On the sit it wanders freely.
-function stone([cx, cy, R, s, wob, calm, sx, sy], t) {
-  const n = 40, q = [], breath = 1 + 0.018 * Math.sin(t * Math.PI / 5), sway = (rate, by) => calm ? by * Math.sin(t * rate) : t * rate;
-  const turnBy = calm ? 0.16 * Math.sin(t * 0.17) : t * 0.05, drift = calm ? 3 : 7;
-  const x0 = cx + drift * Math.sin(t * 0.21 + s), y0 = cy + drift * 0.86 * Math.cos(t * 0.17 + s * 2);
-  for (let i = 0; i < n; i++) {
-    const b = i / n * Math.PI * 2, a = b + turnBy;
-    const r = R * breath * (1 + wob * (0.085 * Math.sin(2 * a + s + sway(calm ? 0.23 : 0.13, 0.3)) + 0.05 * Math.sin(3 * a + s * 2.3 - sway(calm ? 0.31 : 0.19, 0.6)) + 0.022 * Math.sin(4 * a + s * 4.1 + sway(calm ? 0.27 : 0.11, 0.9))));
-    q.push([x0 + r * sx * Math.cos(b), y0 + r * sy * Math.sin(b)]);
-  }
-  const mid = (a, b) => ((a[0] + b[0]) / 2).toFixed(1) + ' ' + ((a[1] + b[1]) / 2).toFixed(1);
-  let d = 'M' + mid(q[n - 1], q[0]);
-  q.forEach((p, i) => { d += 'Q' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ' ' + mid(p, q[(i + 1) % n]); });
-  return d + 'Z';
-}
-const stones = Object.fromEntries(['start', 'sit'].map((k) => [k, [...document.querySelectorAll('.' + k + ' [data-stone]')].map((e) => [e, e.dataset.stone.split(',').map(Number)])]));
-const drawStones = (k, t) => { for (const [e, v] of stones[k]) e.setAttribute('d', stone(v, t)); };
-let last = 0;
+// ---- the pebbles ----
+const day0 = scene($('day'), false), night0 = scene($('night'), true), scenes = [day0, night0], words = document.querySelector('.hello svg');
+let last = 0, leftHello = screen() === 'hello' ? null : -1e9;
 function frame(now) {
   requestAnimationFrame(frame);
-  const on = { hello: 'start', home: 'start', start: 'start', setup: 'start', sit: 'sit' }[screen()];
-  if (!on || calm.matches || now - last < 40) return;
-  last = now; drawStones(on, now / 1000);
+  const sitting = screen() === 'sit';
+  if (!sitting && !['hello', 'home', 'start', 'setup'].includes(screen())) return;
+  // The sit moves slowest and lasts longest, so it draws less often to go easy on the battery.
+  if (now - last < (calm.matches ? 250 : sitting ? 48 : 30)) return;
+  last = now;
+  if (leftHello === null && screen() !== 'hello') leftHello = now;
+  const k = calm.matches ? 1 : leftHello === null ? 0 : Math.min(1, (now - leftHello) / 2600), open = 1 - (1 - k) ** 3, t = calm.matches ? 3 : now / 1000;
+  if (sitting) night0.draw(t); else { day0.draw(t, open); words.style.transform = open < 1 ? `translateY(${(56 * (1 - open)).toFixed(2)}px)` : ''; }
 }
 
 // ---- taps and swipes ----
@@ -369,8 +360,8 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---- opening ----
-fit(); new ResizeObserver(fit).observe(document.body); addEventListener('pageshow', fit);
-drawStones('start', 0); drawStones('sit', 0); requestAnimationFrame(frame);
+useTheme(document.documentElement.dataset.theme); fit(); new ResizeObserver(fit).observe(document.body); addEventListener('pageshow', fit);
+requestAnimationFrame(frame);
 $('safari').hidden = !(iPhone && !installed);
 $('ending').inert = true;
 store.whenSaveFails(() => say('That could not be saved. The phone may be out of space.'));
@@ -384,7 +375,7 @@ if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.serviceWorker.ready.then(() => { offline = true; if (screen() === 'settings') drawSettings(); });
-  // A new version takes over on the first screen, once the opening has finished moving. Reloading sooner made the hills come in twice.
+  // A new version takes over on the first screen, once the opening has finished moving. Reloading sooner played it twice.
   const swap = () => { if (!sit && screen() === 'home' && Date.now() - opened > 5400) location.reload(); };
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!had) return;
