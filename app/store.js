@@ -146,6 +146,14 @@ export function renamePractice(id, name) {
   if (!name || same(name, 'Meditate') || practices().some((p) => p.id !== id && same(p.name, name))) return false;
   doc.practices.find((p) => p.id === id).name = name; save(); return true;
 }
+export const marks = (id) => Object.values(doc.days).filter((d) => d[id]).length;
+// Takes a practice off the phone with its marks. Every other mark stays.
+export function erasePractice(id) {
+  if (id === MEDITATE) return;
+  for (const [key, day] of Object.entries(doc.days)) if (id in day) { const left = { ...day }; delete left[id]; if (Object.keys(left).length) doc.days[key] = left; else delete doc.days[key]; }
+  doc.practices = doc.practices.filter((p) => p.id !== id); save();
+}
+// Takes it off the list but keeps its marks, which come back if the same name is added again.
 export function removePractice(id) { doc.practices.find((p) => p.id === id).removed = dayKey(new Date()); save(); }
 
 export function backup() {

@@ -243,18 +243,29 @@ function nameForm(p) {
     editing = null; input.blur(); drawSetup();
   } }, input, el('button', { type: 'submit', className: 'pill fill' }, p ? 'Save' : 'Add'));
   if (!p) return [f];
-  return [f, el('button', { className: 'pill', style: 'margin:10px 0 6px', onclick: () => { store.removePractice(p.id); editing = null; drawSetup(); say('Removed. Its past days are kept, and adding the same name brings them back.'); } }, 'Remove')];
+  return [f, el('button', { className: 'pill', style: 'margin:10px 0 6px', onclick: () => askRemove(p) }, 'Remove')];
 }
+// Asks before a practice goes, right where its row was.
+function askRemove(p) { editing = '-' + p.id; drawSetup(); $('ask').focus({ preventScroll: true }); }
+function removeForm(p) {
+  const n = store.marks(p.id), gone = (act) => () => { act(p.id); editing = null; drawSetup(); say(`${p.name} is removed.`); };
+  const choices = n ? [['Remove, and erase its marks', gone(store.erasePractice)], ['Remove, but keep its marks', gone(store.removePractice)]] : [['Remove', gone(store.erasePractice)]];
+  return el('div', { className: 'ask', id: 'ask', tabIndex: -1, role: 'group', 'aria-label': `Remove ${p.name}?` }, el('h2', {}, `Remove ${p.name}?`),
+    el('p', {}, n ? `It's marked on ${n} ${n === 1 ? 'day' : 'days'}. Marks you keep come back if you add the same name again. Nothing else changes.` : 'It has no marks on the calendar. Nothing else changes.'),
+    ...choices.map(([name, act]) => el('button', { className: 'pill', onclick: act }, name)), el('button', { className: 'pill fill', onclick: () => { editing = null; drawSetup(); } }, 'Cancel'));
+}
+function binIcon() { const s = shape('svg', { width: 20, height: 20, viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }); s.append(shape('path', { d: 'M3.5 5.5H16.5M8 5.5V3.5H12V5.5M5.2 5.5L6 16.5H14L14.8 5.5M8.6 8.8V13.2M11.4 8.8V13.2' })); return s; }
 function drawSetup() {
   const list = store.practices(), out = [];
   $('on-calendar').style.visibility = list.length ? '' : 'hidden';
   for (const p of list) {
     if (editing === p.id) { out.push(...nameForm(p)); continue; }
+    if (editing === '-' + p.id) { out.push(removeForm(p)); continue; }
     const s = shape('svg', { width: 52, height: 52, viewBox: '0 0 52 52', 'aria-hidden': 'true' });
     s.append(shape('circle', { cx: 26, cy: 26, r: 12.5, style: 'fill:var(--text)', opacity: 0.16 }), shape('circle', { cx: 26, cy: 26, r: RADII[p.slot % 4], fill: 'none', 'stroke-width': 1.9, style: 'stroke:' + color(p) }));
     const sw = el('button', { className: 'switch', role: 'switch', 'aria-checked': p.shown !== false, 'aria-label': p.name + ' on calendar', onclick: () => { p.shown = p.shown === false; store.save(); drawSetup(); } });
     sw.style.setProperty('--c', color(p));
-    out.push(el('div', { className: 'row' }, s, el('button', { className: 'name', 'aria-label': 'Change ' + p.name, onclick: () => { editing = p.id; drawSetup(); } }, p.name), sw));
+    out.push(el('div', { className: 'row' }, s, el('button', { className: 'name', 'aria-label': 'Change ' + p.name, onclick: () => { editing = p.id; drawSetup(); } }, p.name), sw, el('button', { className: 'bin', 'aria-label': 'Remove ' + p.name, onclick: () => askRemove(p) }, binIcon())));
   }
   if (editing === 'new') out.push(...nameForm(null));
   else if (!editing && list.length < MAX_PRACTICES) out.push(el('button', { className: 'pill', style: 'margin-top:14px', onclick: () => { editing = 'new'; drawSetup(); $('name').focus({ preventScroll: true }); } }, 'Add a practice'));
