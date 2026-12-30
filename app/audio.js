@@ -7,7 +7,7 @@ import { SOUNDS, BEATS, VOICES } from './config.js';
 import { trackData } from './store.js';
 
 const PLAIN = 24000, MUSIC = 32000;  // samples per second
-const BED_LEVEL = 0.055, BEAT_LEVEL = 1.35, LOOP = 180, VOICE_LEVEL = 1.9, OPEN_AT = 6, FADE_IN = 4, FADE_OUT = 9;
+const BED_LEVEL = 0.055, BEAT_LEVEL = 1.35, LOOP = 180, VOICE_LEVEL = 1.5, BELL_LEVEL = 0.38 / VOICE_LEVEL, OPEN_AT = 6, FADE_IN = 4, FADE_OUT = 9;
 const breathe = () => new Promise((r) => setTimeout(r));
 const byId = (list, id) => list.find((x) => x.id === id) || list[0];
 
@@ -78,7 +78,7 @@ function bell(rate, strikes) {
   for (let k = 0; k < strikes; k++) for (let i = 0, at = k * every * rate; i < ring * rate; i++, at++) {
     const t = i / rate; let v = 0;
     for (const [r, g, d] of [[1, 1, 4.2], [2.71, 0.4, 2.4], [5.15, 0.13, 1.1]]) v += g * Math.sin(2 * Math.PI * 262 * r * t) * Math.exp(-t / d);
-    x[at] += 0.2 * v * Math.min(1, t / 0.012) * Math.min(1, (ring - t) / 2);
+    x[at] += BELL_LEVEL * v * Math.min(1, t / 0.012) * Math.min(1, (ring - t) / 2);
   }
   return x;
 }

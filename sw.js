@@ -2,7 +2,7 @@
 // To publish a change: raise VERSION here and in app/config.js. If a sound or voice file changed, raise AUDIO too.
 // /audio-test/ and /sounds/ share this web address, so this only answers for the files listed here and only
 // removes caches of its own.
-const VERSION = '14', AUDIO = '5';
+const VERSION = '15', AUDIO = '6';
 const APP = [
   './', 'manifest.webmanifest',
   'app/app.js', 'app/audio.js', 'app/config.js', 'app/store.js', 'app/style.css', 'app/themes.css',
