@@ -372,6 +372,11 @@ if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.serviceWorker.ready.then(() => { offline = true; if (screen() === 'settings') drawSettings(); });
-  // A new version is used straight away if nothing is under way, otherwise the next time the app opens.
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !sit && ['hello', 'home'].includes(screen())) location.reload(); });
+  // A new version takes over on the first screen, once the opening has finished moving. Reloading sooner made the hills come in twice.
+  const swap = () => { if (!sit && screen() === 'home' && Date.now() - opened > 5400) location.reload(); };
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had) return;
+    setTimeout(swap, Math.max(0, 5500 - (Date.now() - opened)));
+    new MutationObserver(() => setTimeout(swap, 1000)).observe(stage, { attributeFilter: ['data-screen'] });
+  });
 }

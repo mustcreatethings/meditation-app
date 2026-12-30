@@ -1,6 +1,6 @@
 // The lists that are meant to change: sounds, voices, lengths and themes.
 // To add a sound or a voice, put its files in audio/, add a line here, and add the files to ../sw.js.
-export const VERSION = '13';
+export const VERSION = '14';
 
 export const TIMES = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90];
 export const START_MINUTES = 10;
@@ -30,11 +30,8 @@ export const BEAT_LEVELS = [[0.5, 'Soft'], [1, 'Medium'], [1.7, 'Strong']];
 // Change only the name to rename a voice: the id is its folder and is saved on the phone as the last pick.
 export const VOICES = [
   { id: 'none', name: 'No voice' },
-  { id: 'heart', name: 'Heart' },
-  { id: 'onyx', name: 'Onyx' },
-  { id: 'flint', name: 'Flint' },
-  { id: 'marigold', name: 'Marigold' },
   { id: 'gacrux', name: 'Gacrux' },
+  { id: 'umbriel', name: 'Umbriel' },
   { id: 'bell', name: 'Bell only' },
 ];
 

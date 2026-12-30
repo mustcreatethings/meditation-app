@@ -19,13 +19,16 @@
 // Before the first paint: the saved theme, and whether this was opened from the Home Screen icon.
 { const root = document.documentElement;
   try { const t = JSON.parse(localStorage.getItem('be-well-records')).settings.theme; if (/^[A-Z][a-z]+$/.test(t)) root.dataset.theme = t; } catch (e) { /* first use */ }
-  if (navigator.standalone === true) root.classList.add('installed'); }
+  if (navigator.standalone === true) root.classList.add('installed');
+  // A reload, such as a new version taking over, goes to the first screen without playing the opening again.
+  if (performance.getEntriesByType('navigation')[0]?.type === 'reload') root.dataset.screen = 'home'; }
 </script>
 </head>
 <body>
 <div id="status" aria-hidden="true"></div>
 <div id="inset" aria-hidden="true"></div>
 <div id="stage" data-screen="hello">
+<script>document.getElementById('stage').dataset.screen = document.documentElement.dataset.screen;</script>
 
 <div class="scr start">
 <div class="back"></div>
