@@ -147,7 +147,7 @@ async function startSit() {
   sit = { id: 's-' + now.getTime().toString(36), day: store.dayKey(now), started: now.toISOString(), minutes, sound: o.sound, voice: o.voice, seconds: 0 };
   noteProgress(); go('sit'); showEnding(false); keepAwake();
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: 'Be Well', artist: SOUNDS[byId(SOUNDS, o.sound)].name, artwork: [{ src: new URL('icon-fern-512.png', import.meta.url).href, sizes: '512x512', type: 'image/png' }] });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: 'Be Well', artist: SOUNDS[byId(SOUNDS, o.sound)].name, artwork: [{ src: new URL('icon-be-512.png', import.meta.url).href, sizes: '512x512', type: 'image/png' }] });
     // No skipping from the lock screen: one bump would jump past the check-in.
     for (const a of ['seekbackward', 'seekforward', 'seekto', 'previoustrack', 'nexttrack']) try { navigator.mediaSession.setActionHandler(a, null); } catch (e) { /* not offered here */ }
   }
