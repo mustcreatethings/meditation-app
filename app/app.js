@@ -5,7 +5,7 @@ import { prepare, begin, trySound, tryVoice, unlock, stop, player, sounding, min
 
 const $ = (id) => document.getElementById(id), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const iPhone = /iPhone|iPod|iPad/.test(navigator.userAgent), installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-const ACTIVE = 'be-well-active', COUNTS_AFTER = 60;  // seconds
+const ACTIVE = 'be-well-active', COUNTS_AFTER = 10;  // seconds. Mike wants a sit logged even when it stops early; under this it was a tap by mistake.
 let minutes = START_MINUTES, month = 0, day = store.dayKey(new Date()), tracks = [], editing = null, set = null;
 
 function el(tag, props = {}, ...kids) {
