@@ -62,13 +62,14 @@ svg{display:block}
 .wheel{position:absolute;scrollbar-width:none;cursor:grab;overscroll-behavior:contain}
 .wheel::-webkit-scrollbar{display:none}
 .wheel [data-i]{scroll-snap-align:center;flex:none}
-.wheel [data-i]>span{display:block;transform:var(--t,none);opacity:var(--o,0)}
+.wheel [data-i]>span{display:block;position:relative;transform:var(--t,none);opacity:var(--o,0)}
 .time{left:65px;top:158px;width:260px;height:260px;border-radius:130px;overflow:hidden scroll;scroll-snap-type:y mandatory;padding:65px 0;color:var(--ink);-webkit-mask-image:linear-gradient(180deg,transparent 4%,#000 26%,#000 74%,transparent 96%);mask-image:linear-gradient(180deg,transparent 4%,#000 26%,#000 74%,transparent 96%)}
 .time [data-i]{height:130px;text-align:center;font:600 104px/114px Shippori,Georgia,serif}
 .time i{position:relative;font-style:normal}
 .unit{position:absolute;left:145px;top:344px;width:100px;text-align:center;font-size:19px;line-height:26px;font-weight:500;color:var(--ink);pointer-events:none;transition:opacity .35s ease}
 .names{left:0;width:390px;height:48px;display:flex;overflow:scroll hidden;scroll-snap-type:x mandatory;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
 .names::before,.names::after{content:'';flex:none;width:130px}
+.names small{position:absolute;left:0;right:0;top:33px;font-size:13px;line-height:15px}
 .names [data-i]{width:130px;text-align:center;font-size:19px;line-height:48px;font-weight:500;white-space:nowrap}
 
 .cal,.setup{touch-action:none}

@@ -68,7 +68,7 @@ let timeWheel, soundWheel, voiceWheel;
 const byId = (list, id) => Math.max(0, list.findIndex((x) => x.id === id));
 function makeWheels() {
   $('time').append(...TIMES.map((n) => { const i = el('i', {}, String(n)); i.style.left = (0.5 * String(n).split('').reduce((a, c) => a + BIG.w[+c], 0) / 1000 - ink(n, BIG)).toFixed(3) + 'em'; return el('div', { 'data-i': '' }, el('span', {}, i)); }));
-  for (const [id, list] of [['sound', SOUNDS], ['voice', VOICES]]) $(id).append(...list.map((x) => el('div', { 'data-i': '' }, el('span', {}, x.name))));
+  for (const [id, list] of [['sound', SOUNDS], ['voice', VOICES]]) $(id).append(...list.map((x) => el('div', { 'data-i': '' }, el('span', {}, ...x.name.split(/(?=\()/).map((t, i) => i ? el('small', {}, t) : t)))));
   timeWheel = wheel($('time'), true,
     (d, busy) => { const a = Math.min(1.6, Math.abs(d)); return [`translateY(${(-d * 44).toFixed(1)}px) scale(${(1 - 0.5 * Math.min(1, a)).toFixed(3)})`, busy ? Math.max(0, 1 - 0.62 * a).toFixed(2) : a < 0.5 ? 1 : 0]; },
     () => { $('unit').style.opacity = 0; }, (i) => { $('unit').style.opacity = 1; minutes = TIMES[i]; drawPlan(); mixSoon(); });
