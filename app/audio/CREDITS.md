@@ -7,5 +7,6 @@ Nothing here is someone else's recording.
 - `voices/heart`: generated with Kokoro-82M (Apache 2.0): https://huggingface.co/hexgrad/Kokoro-82M
 - `voices/marigold`: generated with Qwen3-TTS (Apache 2.0) from a written description: https://huggingface.co/Qwen
 - `voices/onyx` and `voices/flint`: performed by Qwen3-TTS from written directions, then given the voice of Onyx or Flint by Chatterbox (MIT), as described in `sounds/CREDITS.md`. Both voices were generated to begin with; no real person was copied.
+- `voices/gacrux`: made for this app in Google AI Studio with Gemini 3.8 Flash-Lite TTS, voice Gacrux, then cut into parts and set to the same volume as the other voices.
 
 Your own music is never stored here. It stays on the phone.
