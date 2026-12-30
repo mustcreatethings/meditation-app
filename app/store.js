@@ -17,7 +17,7 @@ export const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).pa
 
 const fresh = () => ({
   app: 'be-well', schema: SCHEMA, rev: 0, practices: [], days: {}, sits: [],
-  settings: { theme: 'Fern', sound: 'none', voice: 'none', track: null, under: true, voiceLevel: 1, awake: true },
+  settings: { theme: 'Coral', sound: 'none', voice: 'none', track: null, under: true, voiceLevel: 1, awake: true },
 });
 const isObject = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
