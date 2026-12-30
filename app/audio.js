@@ -3,11 +3,11 @@
 //
 // To keep long sits light, the background is mixed once as a loop of an even number of seconds, and the track is a list of pieces
 // that point back at that loop. Only the parts with a voice or a fade are mixed separately.
-import { SOUNDS, VOICES } from './config.js';
+import { SOUNDS, BEATS, VOICES } from './config.js';
 import { trackData } from './store.js';
 
 const PLAIN = 24000, MUSIC = 32000;  // samples per second
-const BED_LEVEL = 0.055, VOICE_LEVEL = 1.9, OPEN_AT = 6, FADE_IN = 4, FADE_OUT = 9;
+const BED_LEVEL = 0.055, BEAT_LEVEL = 1.35, LOOP = 180, VOICE_LEVEL = 1.9, OPEN_AT = 6, FADE_IN = 4, FADE_OUT = 9;
 const breathe = () => new Promise((r) => setTimeout(r));
 const byId = (list, id) => list.find((x) => x.id === id) || list[0];
 
@@ -15,58 +15,60 @@ async function decode(data, channels, rate) { return new OfflineAudioContext(cha
 async function fetched(path) { const r = await fetch(new URL('audio/' + path, import.meta.url)); if (!r.ok) throw Error(path + ' ' + r.status); return r.arrayBuffer(); }
 
 // ---- the background loop ----
-function makeRain(rate) {
-  const n = rate * 30, fade = rate * 4, a = new Float32Array(n + fade);
-  let low = 0;
-  for (let i = 0; i < a.length; i++) { low += 0.03 * (Math.random() * 2 - 1 - low); a[i] = low; }
-  return foldChannel(a, 0, n, fade);
-}
 // Blends what follows the loop's end into its start, so the repeat can't be heard.
-function foldChannel(x, skip, n, fade) {
+// even: for a file that already runs on into its own start, where the two parts are the same sound.
+function foldChannel(x, skip, n, fade, even) {
   const y = x.slice(skip, skip + n);
-  for (let i = 0; i < fade; i++) { const t = i / fade * Math.PI / 2; y[i] = y[i] * Math.sin(t) + x[skip + n + i] * Math.cos(t); }
+  for (let i = 0; i < fade; i++) { const u = i / fade, t = u * Math.PI / 2; y[i] = y[i] * (even ? u : Math.sin(t)) + x[skip + n + i] * (even ? 1 - u : Math.cos(t)); }
   return y;
 }
 async function bed(sound, track, rate) {
   let ch = null, seconds = 2;
-  if (sound.bed === 'rain') { const r = makeRain(rate); ch = [r, r]; seconds = 30; }
-  else if (sound.bed || sound.id === 'mine') {
+  if (sound.bed || sound.id === 'mine') {
     const data = sound.bed ? await fetched('beds/' + sound.bed + '.mp3') : await trackData(track);
     if (!data) throw Error('That track is missing');
     const b = await decode(data, 2, rate), skip = sound.bed ? 2400 : 0;
     const fade = Math.floor(Math.min(rate * (sound.bed ? 1 : 3), b.length / 4)); seconds = 2 * Math.floor((b.length - 2 * skip - fade) / rate / 2);
     if (seconds < 2) throw Error('That track is too short');
-    ch = []; for (let c = 0; c < 2; c++) ch.push(foldChannel(b.getChannelData(Math.min(c, b.numberOfChannels - 1)), skip, seconds * rate, fade));
+    ch = []; for (let c = 0; c < 2; c++) ch.push(foldChannel(b.getChannelData(Math.min(c, b.numberOfChannels - 1)), skip, seconds * rate, fade, sound.real));
   }
-  if (!ch) return { ch, seconds, gain: 0 };
+  if (!ch) return null;
   let sum = 0, peak = 0, n = 0;
   for (const x of ch) for (let i = 0; i < x.length; i += 7) { const v = Math.abs(x[i]); sum += v * v; n++; if (v > peak) peak = v; }
-  return { ch, seconds, gain: Math.min(BED_LEVEL / (Math.sqrt(sum / n) || 1), 0.7 / (peak || 1)) };
+  return { ch, seconds, gain: Math.min(BED_LEVEL / (Math.sqrt(sum / n) || 1), 0.7 / (peak || 1)) * (sound.level || 1) };
 }
-// Two seconds of one plain tone per ear, a few cycles apart. Every frequency is a whole or half hertz, so it repeats without a join.
-function makeTone(centers, o, rate) {
-  const n = 2 * rate, s = [new Float32Array(n), new Float32Array(n)], beat = o.toneBeat;
-  const pairs = centers.map((c) => { const left = Math.round(c[o.tonePitch] - beat / 2); return [left, left + beat]; });
-  const amp = (pairs.length > 1 ? 0.042 : 0.072) * o.toneLevel;
-  for (let i = 0; i < n; i++) {
-    const pulse = o.toneClear ? 1 - 0.5 * (0.5 + 0.5 * Math.cos(2 * Math.PI * beat * i / rate)) : 1;  // a pulse in both ears, easier to hear
-    for (let c = 0; c < 2; c++) { let v = 0; for (const p of pairs) v += Math.sin(2 * Math.PI * p[c] * i / rate); s[c][i] = v * amp * pulse; }
-  }
-  return s;
+// A binaural track. The two channels are never mixed: the beat is the difference between them.
+async function beatTrack(id, rate) {
+  const b = await decode(await fetched('beats/' + id + '.mp3'), 2, rate), skip = Math.round(rate / 10);
+  return [0, 1].map((c) => foldChannel(b.getChannelData(c), skip, LOOP * rate, rate, true));
 }
+// Which binaural track plays: the sound itself, or the one chosen to go underneath.
+const beatOf = (o) => { const s = byId(SOUNDS, o.sound); return s.beat || (s.id === 'none' || (s.id === 'mine' && !o.under) ? 'none' : byId(BEATS, o.beatTrack).id); };
 let loopKey = '', loopHeld = null;
-const loopKeyOf = (o, rate) => [o.sound, o.sound === 'mine' ? o.track + o.under : '', o.toneLevel, o.tonePitch, o.toneBeat, o.toneClear, rate].join();
+const loopKeyOf = (o, rate) => [o.sound, o.sound === 'mine' ? o.track : '', beatOf(o), byId(SOUNDS, o.sound).beat ? '' : o.beatLevel, rate].join();
+// The sound and the beat, mixed to repeat together. Each part goes round at its own length, and a part that is midway when the
+// loop ends is blended back into where it began.
 async function loop(o, rate) {
   const sound = byId(SOUNDS, o.sound), key = loopKeyOf(o, rate);
   if (key === loopKey && loopHeld) return loopHeld;
   loopHeld = null;
-  const b = await bed(sound, o.track, rate), tone = makeTone(sound.id === 'mine' && !o.under ? [] : sound.tones, o, rate), gain = b.gain * (sound.level || 1);
-  const pcm = new Int16Array(b.seconds * rate * 2);
-  for (let s = 0; s < b.seconds; s++) {
-    for (let i = 0, at = s * rate; i < rate; i++, at++) for (let c = 0; c < 2; c++) pcm[2 * at + c] = limit(tone[c][at % (2 * rate)] + (b.ch ? b.ch[c][at] * gain : 0)) * 32767;
+  const b = await bed(sound, o.track, rate), id = beatOf(o), layers = b ? [[b.ch, b.gain]] : [];
+  if (id !== 'none') layers.push([await beatTrack(id, rate), BEAT_LEVEL * (sound.beat ? 1 : o.beatLevel)]);
+  const seconds = id === 'none' ? (b ? b.seconds : 2) : sound.id === 'mine' ? b.seconds : LOOP, total = seconds * rate, blend = Math.min(4, seconds / 4) * rate;
+  const pcm = new Int16Array(total * 2);
+  for (let s = 0; s < seconds; s++) {
+    for (let i = 0, at = s * rate; i < rate; i++, at++) for (let c = 0; c < 2; c++) {
+      let v = 0;
+      for (const [ch, gain] of layers) {
+        const x = ch[c], n = x.length; let y = x[at % n];
+        if (at < blend && total % n) { const t = at / blend * Math.PI / 2; y = y * Math.sin(t) + x[(total + at) % n] * Math.cos(t); }
+        v += y * gain;
+      }
+      pcm[2 * at + c] = limit(v) * 32767;
+    }
     if (s % 5 === 4) await breathe();
   }
-  loopKey = key; return loopHeld = { pcm, seconds: b.seconds, blob: new Blob([pcm]) };
+  loopKey = key; return loopHeld = { pcm, seconds, blob: new Blob([pcm]) };
 }
 const limit = (v) => { const a = Math.abs(v); return a <= 0.75 ? v : Math.sign(v) * (0.75 + 0.24 * Math.tanh((a - 0.75) / 0.24)); };
 
@@ -142,7 +144,7 @@ export async function build(o) {
 export const player = new Audio();
 player.preload = 'auto';
 let url = null, ready = null, run = 0;
-const keyOf = (o) => JSON.stringify([o.minutes, o.sound, o.sound === 'mine' ? [o.track, o.under] : 0, o.voice, o.pause, o.voiceLevel, o.toneLevel, o.tonePitch, o.toneBeat, o.toneClear]);
+const keyOf = (o) => JSON.stringify([o.minutes, o.sound, o.sound === 'mine' ? [o.track, o.under] : 0, o.voice, o.pause, o.voiceLevel, o.beatTrack, o.beatLevel]);
 let queue = Promise.resolve();
 // Mixes ahead of time while the choices are still on screen, so Begin starts at once. Builds run one after another.
 export function prepare(o) {
@@ -223,7 +225,7 @@ export function unlock() {
   try { ctx ||= new AudioContext(); ctx.resume().catch(() => {}); } catch (e) { ctx = null; }  // without it, a voice says hello on its own
 }
 
-// Plays the background alone, on repeat, for trying the tone settings. Call from a tap.
+// Plays the background alone, on repeat, for trying the beat settings. Call from a tap.
 export async function listen(o) {
   const mine = ++run;
   if (!url || player.paused) { use(new Blob([header(PLAIN * 4, PLAIN), new Int16Array(PLAIN * 2)], { type: 'audio/wav' }), true); player.play().catch(() => {}); }

@@ -2,7 +2,7 @@
 // To publish a change: raise VERSION here and in app/config.js. If a sound or voice file changed, raise AUDIO too.
 // /audio-test/ and /sounds/ share this web address, so this only answers for the files listed here and only
 // removes caches of its own.
-const VERSION = '12', AUDIO = '4';
+const VERSION = '13', AUDIO = '4';
 const APP = [
   './', 'manifest.webmanifest',
   'app/app.js', 'app/audio.js', 'app/config.js', 'app/store.js', 'app/style.css', 'app/themes.css',
@@ -10,7 +10,8 @@ const APP = [
   'app/fonts/nunito-latin.woff2', 'app/fonts/shippori-medium.woff2', 'app/fonts/shippori-semibold.woff2',
 ];
 const SOUND = [
-  ...['heavy-rain', 'drone', 'pad', 'bowls'].map((f) => `app/audio/beds/${f}.mp3`),
+  ...['forest', 'trees', 'soft-rain', 'fire'].map((f) => `app/audio/beds/${f}.mp3`),
+  ...['steady-hum', 'low-chords', 'ringing-bowls'].map((f) => `app/audio/beats/${f}.mp3`),
   ...['heart', 'onyx', 'flint', 'marigold', 'gacrux'].flatMap((v) => ['hello', '1', '2', '3', '4', '5', 'checkin', 'close'].map((f) => `app/audio/voices/${v}/${f}.mp3`)),
 ];
 const CACHES = { ['be-well-app-' + VERSION]: APP, ['be-well-audio-' + AUDIO]: SOUND };

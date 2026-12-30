@@ -1,4 +1,4 @@
-import { VERSION, PITCHES, BEATS, TIMES, START_MINUTES, SOUNDS, VOICES, THEMES, MAX_PRACTICES, MAX_TRACK_MINUTES } from './config.js';
+import { VERSION, BEATS, BEAT_LEVELS, TIMES, START_MINUTES, SOUNDS, VOICES, THEMES, MAX_PRACTICES, MAX_TRACK_MINUTES } from './config.js';
 import * as store from './store.js';
 import { prepare, begin, listen, trySound, tryVoice, unlock, stop, player, sounding, minutesOf } from './audio.js';
 
@@ -88,12 +88,12 @@ function drawPlan() {
   $('time').setAttribute('aria-label', `Length, ${minutes} minutes. Scroll to change`);
   $('sound').setAttribute('aria-label', `Sound, ${SOUNDS[byId(SOUNDS, set.sound)].name}. Scroll to change`);
   $('voice').setAttribute('aria-label', `Voice, ${VOICES[byId(VOICES, set.voice)].name}. Scroll to change`);
-  $('tones').hidden = set.sound === 'none'; $('sound-label').hidden = mine; $('track-label').hidden = !mine; $('track-label').textContent = t ? 'Track: ' + t.name : 'Add a track';
+  $('tones').hidden = set.sound === 'none' || !!SOUNDS[byId(SOUNDS, set.sound)].beat; $('sound-label').hidden = mine; $('track-label').hidden = !mine; $('track-label').textContent = t ? 'Track: ' + t.name : 'Add a track';
 }
 function plan() { minutes = START_MINUTES; timeWheel.set(TIMES.indexOf(minutes)); soundWheel.set(byId(SOUNDS, set.sound)); voiceWheel.set(byId(VOICES, set.voice)); drawPlan(); go('start'); unlock(); }
 
 // ---- the sit ----
-const choices = () => ({ minutes, sound: set.sound, track: trackNow()?.id || null, under: set.under, voice: set.voice, pause: set.pause, voiceLevel: set.voiceLevel, toneLevel: set.toneLevel, tonePitch: set.tonePitch, toneBeat: set.toneBeat, toneClear: set.toneClear });
+const choices = () => ({ minutes, sound: set.sound, track: trackNow()?.id || null, under: set.under, voice: set.voice, pause: set.pause, voiceLevel: set.voiceLevel, beatTrack: set.beatTrack, beatLevel: set.beatLevel });
 let mixTimer, wakeLock = null, sit = null, hush;
 function mixSoon() { clearTimeout(mixTimer); mixTimer = setTimeout(() => { if (screen() === 'start' && !sit && (set.sound !== 'mine' || trackNow())) prepare(choices()).catch(() => {}); }, 350); }
 
@@ -258,26 +258,25 @@ $('file').onchange = async (e) => {
 };
 
 // ---- settings ----
-const PAUSES = [[3, '3 s'], [5, '5 s'], [8, '8 s'], [12, '12 s']], VOICE = [[0.7, 'Softer'], [1, 'Medium'], [1.35, 'Louder']], TONE = [[0.6, 'Soft'], [1, 'Medium'], [1.6, 'Strong']];
+const PAUSES = [[3, '3 s'], [5, '5 s'], [8, '8 s'], [12, '12 s']], VOICE = [[0.7, 'Softer'], [1, 'Medium'], [1.35, 'Louder']];
 function choose(title, key, options, redraw) {
   return [el('h2', { id: 'h-' + key }, title), el('div', { className: 'choice', role: 'radiogroup', 'aria-labelledby': 'h-' + key }, ...options.map(([v, name]) => el('button', { className: 'pill', role: 'radio', 'aria-checked': set[key] === v, onclick: () => { change({ [key]: v }); redraw(); if (listening) hear(); } }, name)))];
 }
 let offline = false, listening = false;
 function hear() {
   listening = true; drawTone();
-  const o = choices(); if (o.sound === 'mine' && !o.track) o.sound = 'tones';
+  const o = choices(); if (o.sound === 'mine' && !o.track) o.sound = 'low-chords';
   listen(o).catch(() => { listening = false; stop(); drawTone(); say('The sound could not be played.'); });
 }
-const USUAL = { toneLevel: 1, tonePitch: 0, toneBeat: 3, toneClear: false };
+const USUAL = { beatTrack: 'steady-hum', beatLevel: 0.5 };
 function drawTone() {
   const after = () => { drawTone(); if (listening) hear(); };
   $('tone').replaceChildren(
-    ...choose('Strength', 'toneLevel', TONE, drawTone), ...choose('Pitch', 'tonePitch', PITCHES.map((n, i) => [i, n]), drawTone), ...choose('Beat', 'toneBeat', BEATS, drawTone),
-    el('button', { className: 'row', role: 'switch', style: 'margin-top:20px;font-size:17px', 'aria-checked': !!set.toneClear, onclick: () => { change({ toneClear: !set.toneClear }); after(); } }, el('span', { className: 'name' }, 'Make the beat easier to hear'), el('span', { className: 'switch' })),
+    ...choose('Beat underneath', 'beatTrack', BEATS.map((b) => [b.id, b.name]), drawTone), ...(set.beatTrack === 'none' ? [] : choose('How loud', 'beatLevel', BEAT_LEVELS, drawTone)),
     el('div', { className: 'choice', style: 'margin-top:22px' },
       el('button', { className: 'pill fill', style: 'min-width:120px', onclick: () => { if (listening) { listening = false; stop(); drawTone(); } else hear(); } }, listening ? 'Stop' : 'Listen'),
       el('button', { className: 'pill', onclick: () => { change(USUAL); after(); } }, 'Reset')),
-    el('p', { style: 'margin-top:22px' }, 'Use earbuds, one in each ear. The beat comes from the difference between them.'));
+    el('p', { style: 'margin-top:22px' }, 'Steady hum is 2 hertz, Low chords 3, and Ringing bowls 6. Use earbuds, one in each ear. The beat comes from the difference between them.'));
 }
 function drawSettings() {
   const file = el('input', { type: 'file', accept: '.json,application/json,text/plain', 'aria-label': 'Restore a backup', onchange: async (e) => {

@@ -1,25 +1,30 @@
 // The lists that are meant to change: sounds, voices, lengths and themes.
 // To add a sound or a voice, put its files in audio/, add a line here, and add the files to ../sw.js.
-export const VERSION = '12';
+export const VERSION = '13';
 
 export const TIMES = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 75, 90];
 export const START_MINUTES = 10;
 
-// level turns a background down. tones: the center of the binaural tone in hertz at the Deep, Low and Higher pitch, tuned
-// to sit away from the notes in that background. More than one row plays that many tones together.
-const LAYERS = [[92, 122, 163], [137, 183, 244], [182, 243, 324]];
+// level turns a background down. real: a recording whose file runs on into its own start. beat: a binaural track on its own, from BEATS.
+// Removing a sound or a beat? Move a saved pick of it in upgrade(), in store.js. A sound that isn't listed here plays as No sound.
 export const SOUNDS = [
-  { id: 'none', name: 'No sound', bed: null, tones: [] },
-  { id: 'rain', name: 'Rain', bed: 'rain', level: 0.6, tones: [[102, 136, 181]] },
-  { id: 'heavy-rain', name: 'Heavy rain', bed: 'heavy-rain', tones: [[91, 122, 162]] },
-  { id: 'drone', name: 'Low drone', bed: 'drone', tones: [[125, 175, 225]] },
-  { id: 'pad', name: 'Warm pad', bed: 'pad', tones: [[137, 192, 302]] },
-  { id: 'bowls', name: 'Bowls', bed: 'bowls', tones: [[100, 140, 210]] },
-  { id: 'tones', name: 'Tones only', bed: null, tones: LAYERS },
-  { id: 'mine', name: 'My music', bed: null, tones: LAYERS },
+  { id: 'none', name: 'No sound' },
+  { id: 'forest', name: 'Forest', bed: 'forest', real: true, level: 0.6 },
+  { id: 'trees', name: 'Wind in the trees', bed: 'trees', real: true, level: 0.91 },
+  { id: 'soft-rain', name: 'Rain', bed: 'soft-rain', real: true, level: 0.76 },
+  { id: 'fire', name: 'Fire', bed: 'fire', real: true },
+  { id: 'low-chords', name: 'Low chords', beat: 'low-chords' },
+  { id: 'ringing-bowls', name: 'Ringing bowls', beat: 'ringing-bowls' },
+  { id: 'mine', name: 'My music' },
 ];
-export const PITCHES = ['Deep', 'Low', 'Higher'];
-export const BEATS = [[3, 'Slow'], [4.5, 'Medium'], [6, 'Quick']];  // cycles a second, in steps of a half
+// Binaural tracks that can play under a sound. Each file is 180 seconds and runs on into its own start. hz: how far apart the ears are.
+export const BEATS = [
+  { id: 'none', name: 'None' },
+  { id: 'steady-hum', name: 'Steady hum', hz: 2 },
+  { id: 'low-chords', name: 'Low chords', hz: 3 },
+  { id: 'ringing-bowls', name: 'Ringing bowls', hz: 6 },
+];
+export const BEAT_LEVELS = [[0.5, 'Soft'], [1, 'Medium'], [1.7, 'Strong']];
 
 // A voice is a folder in audio/voices with hello (heard when it's picked), 1 to 5 (the opening), checkin and close. The bell is made on the phone.
 // Change only the name to rename a voice: the id is its folder and is saved on the phone as the last pick.

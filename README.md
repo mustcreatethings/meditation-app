@@ -8,6 +8,6 @@ A personal meditation app for iPhone, published with GitHub Pages from `main`.
 
 ## Changing the app
 
-- Sounds, voices, tones, lengths and themes are lists in `app/config.js`.
+- Sounds, binaural beats, voices, lengths and themes are lists in `app/config.js`.
 - To publish a change, raise `VERSION` in both `app/config.js` and `sw.js`. If a sound or voice file changed, raise `AUDIO` in `sw.js` too. List any new file in `sw.js`.
 - Records are kept only on the phone. The rules for changing their format without losing any are at the top of `app/store.js`.
