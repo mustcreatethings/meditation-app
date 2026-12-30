@@ -10,14 +10,14 @@
 //   - A day with nothing logged has no entry. The app never records a miss.
 // The document is saved twice (IndexedDB and localStorage) and the copy with the higher rev wins when the app opens.
 // The state at the start of each day of use is also kept, for the last 14 of them.
-const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 7;
+const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 8;
 export const MEDITATE = 'meditate';
 
 export const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 
 const fresh = () => ({
   app: 'be-well', schema: SCHEMA, rev: 0, practices: [], days: {}, sits: [],
-  settings: { theme: 'Fern', sound: 'none', voice: 'none', track: null, under: true, voiceLevel: 1, awake: true },
+  settings: { theme: 'Fern', sound: 'none', voice: 'none', under: true, voiceLevel: 1, awake: true },
 });
 const isObject = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
@@ -49,6 +49,10 @@ function upgrade(doc) {
     if (doc.settings.theme === 'Coral') doc.settings.theme = 'Fern';
     doc.schema = 7;
   }
+  if (!(doc.schema >= 8)) {  // My music left the app. Past sits keep what they played.
+    if (doc.settings.sound === 'mine') doc.settings.sound = 'none';
+    delete doc.settings.track; doc.schema = 8;
+  }
   return doc;
 }
 function read(doc) {
@@ -68,6 +72,7 @@ export let doc = fresh();
 function openDb() {
   return new Promise((yes, no) => {
     const r = indexedDB.open(DB, 1);
+    // 'tracks' held My music, which left in version 26. The store stays so that the database keeps its shape.
     r.onupgradeneeded = () => { for (const s of ['records', 'tracks']) if (!r.result.objectStoreNames.contains(s)) r.result.createObjectStore(s); };
     r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); db = null; }; r.result.onclose = () => { db = null; }; yes(r.result); };
     r.onerror = () => no(r.error);
@@ -164,16 +169,6 @@ export async function restore(text, max) {
   const have = new Set(doc.sits.map((s) => s.id));
   doc.sits.push(...from.sits.filter((s) => !have.has(s.id)));
   doc.sits.sort((a, b) => String(a.started).localeCompare(String(b.started)));
-  if (empty) doc.settings = { ...from.settings, track: null };
+  if (empty) doc.settings = { ...from.settings };
   return save();
 }
-
-// Mike's own music. The files stay on the phone and are not part of the backup.
-export async function tracks() {
-  const keys = await run('tracks', 'readonly', (s) => s.getAllKeys()), all = [];
-  for (const k of keys) all.push({ id: k, name: (await get('tracks', k)).name });
-  return all.sort((a, b) => a.id.localeCompare(b.id));
-}
-export async function addTrack(name, data) { const id = 't-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); await run('tracks', 'readwrite', (s) => s.put({ name, data }, id)); return id; }
-export const trackData = async (id) => { const t = await get('tracks', id); return t && t.data; };
-export const removeTrack = (id) => run('tracks', 'readwrite', (s) => s.delete(id));

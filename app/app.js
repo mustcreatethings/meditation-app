@@ -1,12 +1,12 @@
-import { VERSION, TIMES, START_MINUTES, SOUNDS, VOICES, THEMES, MAX_PRACTICES, MAX_TRACK_MINUTES } from './config.js';
+import { VERSION, TIMES, START_MINUTES, SOUNDS, VOICES, THEMES, MAX_PRACTICES } from './config.js';
 import * as store from './store.js';
 import { scene } from './look.js';
-import { prepare, begin, trySound, tryVoice, unlock, stop, player, sounding, minutesOf } from './audio.js';
+import { prepare, begin, trySound, tryVoice, unlock, stop, player, sounding } from './audio.js';
 
 const $ = (id) => document.getElementById(id), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const iPhone = /iPhone|iPod|iPad/.test(navigator.userAgent), installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const ACTIVE = 'be-well-active', COUNTS_AFTER = 10;  // seconds. Mike wants a sit logged even when it stops early; under this it was a tap by mistake.
-let minutes = START_MINUTES, month = 0, day = store.dayKey(new Date()), tracks = [], editing = null, set = null;
+let minutes = START_MINUTES, month = 0, day = store.dayKey(new Date()), editing = null, set = null;
 
 function el(tag, props = {}, ...kids) {
   const e = document.createElement(tag);
@@ -25,12 +25,12 @@ function go(to) {
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   if (to === 'cal' && screen() !== 'setup') { month = 0; day = store.dayKey(new Date()); }
   stage.dataset.screen = document.documentElement.dataset.screen = to;
-  ({ cal: drawCalendar, setup: drawSetup, settings: drawSettings, music: drawTracks, start: mixSoon })[to]?.();
+  ({ cal: drawCalendar, setup: drawSetup, settings: drawSettings, start: mixSoon })[to]?.();
 }
 // The design is 390 by 844. A Safari tab is shorter than that, so it shrinks to fit.
 function fit() {
   const { clientWidth: w, clientHeight: h } = document.body;
-  const s = Math.min(w / 390, h / 844); stage.style.setProperty('--s', s.toFixed(4)); for (const x of scenes) x.fit(w, h, s);
+  const s = Math.min(w / 390, h / 844); stage.style.setProperty('--s', s.toFixed(4)); stage.style.setProperty('--side', Math.min(0, (390 - w / s) / 2).toFixed(2) + 'px'); for (const x of scenes) x.fit(w, h, s);
   document.documentElement.classList.toggle('below-status', installed && parseFloat(getComputedStyle($('inset')).paddingTop) === 0);
 }
 
@@ -70,15 +70,14 @@ function makeWheel() {
 }
 // Plays a sound or a voice as it is picked. The sound carries on until Begin or another screen, and voices say hello over it.
 function taste(kind) {
-  if (!['start', 'music'].includes(screen()) || sit) return;
+  if (screen() !== 'start' || sit) return;
   (kind === 'sound' ? trySound : tryVoice)(choices()).catch(() => {});  // a missed sample is not worth a message
 }
-const trackNow = () => tracks.find((t) => t.id === set.track) || null;
 function drawPlan() {
   const i = TIMES.indexOf(minutes);
   $('less').disabled = i === 0; $('more').disabled = i === TIMES.length - 1;
   $('time').setAttribute('aria-label', `Length, ${minutes} minutes. Scroll to change`);
-  $('sound').querySelector('b').textContent = set.sound === 'mine' && trackNow() ? trackNow().name : SOUNDS[byId(SOUNDS, set.sound)].name;
+  $('sound').querySelector('b').textContent = SOUNDS[byId(SOUNDS, set.sound)].name;
   $('voice').querySelector('b').textContent = VOICES[byId(VOICES, set.voice)].name;
 }
 function plan() { minutes = START_MINUTES; timeWheel.set(TIMES.indexOf(minutes)); drawPlan(); go('start'); unlock(); }
@@ -87,17 +86,17 @@ function plan() { minutes = START_MINUTES; timeWheel.set(TIMES.indexOf(minutes))
 const LEVELS = [[0.7, 'Softer'], [1, 'Medium'], [1.35, 'Louder']];
 const option = (on, act, ...kids) => el('button', { className: 'pill', 'aria-pressed': on, onclick: act }, ...kids);
 function pickSound(id) {
-  if (id === 'mine') { go('music'); if (trackNow()) useTrack(set.track); return; }
   change({ sound: id }); drawSounds(); drawPlan(); taste('sound'); mixSoon();
 }
-function hum() { change({ under: !set.under }); drawSounds(); drawTracks(); if (set.sound !== 'none') taste('sound'); mixSoon(); }
+function hum() { change({ under: !set.under }); drawSounds(); if (set.sound !== 'none') taste('sound'); mixSoon(); }
 function drawSounds() {
   const now = SOUNDS[byId(SOUNDS, set.sound)], out = [];
-  for (const group of ['Nature', 'Binaural, for earbuds', 'Other']) {
+  for (const group of ['Nature', 'Binaural, for earbuds']) {
     out.push(el('h2', {}, group), el('div', { className: 'options' }, ...SOUNDS.filter((x) => x.group === group).map((x) => option(x === now, () => pickSound(x.id), x.name))));
     // Binaural sounds play on their own, so the hum has nothing to go under.
     if (group === 'Nature') out.push(el('button', { className: 'row', role: 'switch', 'aria-checked': !!set.under, disabled: !!now.beat || now.id === 'none', onclick: hum }, el('span', { className: 'name' }, 'Soft hum underneath'), el('span', { className: 'switch' })));
   }
+  out.push(el('div', { className: 'options none' }, option(now.id === 'none', () => pickSound('none'), SOUNDS[0].name)));
   redraw('sound-options', out);
 }
 function drawVoices() {
@@ -124,9 +123,9 @@ function unpick() {
 addEventListener('keydown', (e) => { if (e.key === 'Escape') unpick(); });
 
 // ---- the sit ----
-const choices = () => ({ minutes, sound: set.sound, track: trackNow()?.id || null, under: set.under, voice: set.voice, voiceLevel: set.voiceLevel });
+const choices = () => ({ minutes, sound: set.sound, under: set.under, voice: set.voice, voiceLevel: set.voiceLevel });
 let mixTimer, wakeLock = null, sit = null, hush;
-function mixSoon() { clearTimeout(mixTimer); mixTimer = setTimeout(() => { if (screen() === 'start' && !sit && (set.sound !== 'mine' || trackNow())) prepare(choices()).catch(() => {}); }, 350); }
+function mixSoon() { clearTimeout(mixTimer); mixTimer = setTimeout(() => { if (screen() === 'start' && !sit) prepare(choices()).catch(() => {}); }, 350); }
 
 async function keepAwake() {
   if (!sit || !set.awake || wakeLock || document.hidden || !navigator.wakeLock) return;
@@ -140,9 +139,7 @@ function letSleep() { const w = wakeLock; wakeLock = null; if (w) w.release().ca
 
 async function startSit() {
   minutes = TIMES[timeWheel.get()];
-  const { sound } = set;
   drawPlan();
-  if (sound === 'mine' && !trackNow()) { go('music'); return; }
   const o = choices(), now = new Date();
   sit = { id: 's-' + now.getTime().toString(36), day: store.dayKey(now), started: now.toISOString(), minutes, sound: o.sound, voice: o.voice, seconds: 0 };
   noteProgress(); go('sit'); showEnding(false); keepAwake();
@@ -156,7 +153,7 @@ async function startSit() {
   catch (e) {
     if (sit !== mine) return;
     sit = null; forget(); stop(); letSleep(); go('start');
-    say(o.sound === 'mine' ? 'That track could not be played. Try another one.' : 'The sound could not be loaded. Connect once so the app can save it, then try again.');
+    say('The sound could not be loaded. Connect once so the app can save it, then try again.');
   }
 }
 // The sit in progress is written down as it goes, so a closed app or a flat battery doesn't lose it.
@@ -264,33 +261,6 @@ function drawSetup() {
   $('practices').replaceChildren(...out);
 }
 
-// ---- my music ----
-async function readTracks() { try { tracks = await store.tracks(); } catch (e) { tracks = []; } }
-function drawTracks() {
-  $('tracks').replaceChildren(...tracks.map((t) => el('div', { className: 'row' },
-    el('button', { className: 'name', style: 'gap:16px', 'aria-pressed': set.sound === 'mine' && t.id === set.track, onclick: () => useTrack(t.id) }, el('span', { className: 'pick' }), el('span', { style: 'overflow:hidden;text-overflow:ellipsis' }, t.name)),
-    el('button', { className: 'pill', style: 'height:40px;padding:0 16px;font-size:15px', 'aria-label': 'Remove ' + t.name, onclick: async () => {
-      try { await store.removeTrack(t.id); } catch (e) { say('That track could not be removed.'); return; }
-      await readTracks(); if (set.track === t.id) { const mine = set.sound === 'mine'; change({ track: null, ...(mine ? { sound: 'none' } : {}) }); if (mine) taste('sound'); } drawTracks(); drawPlan();
-    } }, 'Remove'))));
-  $('under').setAttribute('aria-checked', !!set.under);
-}
-function useTrack(id) { change({ track: id, sound: 'mine' }); drawTracks(); drawPlan(); taste('sound'); }
-$('under').onclick = hum;
-$('file').onchange = async (e) => {
-  const files = [...e.target.files]; e.target.value = '';
-  for (const f of files) {
-    $('add-track').textContent = 'Adding…';
-    try {
-      const long = await minutesOf(f);
-      if (!(long <= MAX_TRACK_MINUTES)) { say(`${f.name} is too long. Tracks can be up to ${MAX_TRACK_MINUTES} minutes, and they repeat for the whole sit.`); continue; }
-      const id = await store.addTrack(f.name.replace(/\.[^.]+$/, ''), await f.arrayBuffer());
-      await readTracks(); useTrack(id);
-    } catch (err) { say(err && err.name === 'QuotaExceededError' ? 'There is no room left on the phone for that track.' : `${f.name} could not be read. MP3, M4A and WAV files work.`); }
-  }
-  $('add-track').textContent = 'Add a track'; drawTracks(); drawPlan();
-};
-
 // ---- settings ----
 let offline = false;
 function drawSettings() {
@@ -302,7 +272,7 @@ function drawSettings() {
   $('settings').replaceChildren(
     el('section', {}, el('button', { className: 'row', role: 'switch', 'aria-checked': !!set.awake, onclick: () => { change({ awake: !set.awake }); drawSettings(); } }, el('span', { className: 'name' }, 'Keep the screen on'), el('span', { className: 'switch' }))),
     el('section', {}, el('h2', {}, 'Backup'),
-    el('p', {}, 'Your records are only on this phone. Deleting Be Well from the Home Screen deletes them, so save a backup first. Your own music is not included.'),
+    el('p', {}, 'Your records are only on this phone. Deleting Be Well from the Home Screen deletes them, so save a backup first.'),
     el('div', { className: 'choice' }, el('button', { className: 'pill', onclick: saveBackup }, 'Save a backup'), el('label', { className: 'pill file' }, 'Restore', file))),
     el('section', {}, el('p', { className: 'version' }, `Version ${VERSION}. ` + (offline ? 'Saved on this phone, so it works with no connection.' : 'Not saved for offline use yet.'))));
 }
@@ -369,7 +339,7 @@ store.whenSaveFails(() => say('That could not be saved. The phone may be out of 
 const opened = Date.now();
 await store.load(); set = store.doc.settings;
 if (!THEMES.includes(set.theme)) set.theme = 'Fern';
-useTheme(set.theme); makeWheel(); recover(); await readTracks(); drawPlan();
+useTheme(set.theme); makeWheel(); recover(); drawPlan();
 setTimeout(() => { if (screen() === 'hello') go('home'); }, Math.max(0, 2500 - (Date.now() - opened)));
 
 if ('serviceWorker' in navigator) {

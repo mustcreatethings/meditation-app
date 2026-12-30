@@ -4,9 +4,8 @@
 // To keep long sits light, the background is mixed once as a loop of an even number of seconds, and the track is a list of pieces
 // that point back at that loop. Only the parts with a voice or a fade are mixed separately.
 import { SOUNDS, VOICES, HUM, PAUSE } from './config.js';
-import { trackData } from './store.js';
 
-const PLAIN = 24000, MUSIC = 32000;  // samples per second
+const PLAIN = 24000;  // samples per second
 const BED_LEVEL = 0.055, BEAT_LEVEL = 1.35, LOOP = 180, VOICE_LEVEL = 1.5, BELL_LEVEL = 0.38 / VOICE_LEVEL, OPEN_AT = 6, FADE_IN = 4, FADE_OUT = 9;
 const breathe = () => new Promise((r) => setTimeout(r));
 const byId = (list, id) => list.find((x) => x.id === id) || list[0];
@@ -22,14 +21,11 @@ function foldChannel(x, skip, n, fade, even) {
   for (let i = 0; i < fade; i++) { const u = i / fade, t = u * Math.PI / 2; y[i] = y[i] * (even ? u : Math.sin(t)) + x[skip + n + i] * (even ? 1 - u : Math.cos(t)); }
   return y;
 }
-async function bed(sound, track, rate) {
+async function bed(sound, rate) {
   let ch = null, seconds = 2;
-  if (sound.bed || sound.id === 'mine') {
-    const data = sound.bed ? await fetched('beds/' + sound.bed + '.mp3') : await trackData(track);
-    if (!data) throw Error('That track is missing');
-    const b = await decode(data, 2, rate), skip = sound.bed ? 2400 : 0;
-    const fade = Math.floor(Math.min(rate * (sound.bed ? 1 : 3), b.length / 4)); seconds = 2 * Math.floor((b.length - 2 * skip - fade) / rate / 2);
-    if (seconds < 2) throw Error('That track is too short');
+  if (sound.bed) {
+    const b = await decode(await fetched('beds/' + sound.bed + '.mp3'), 2, rate), skip = 2400;
+    const fade = Math.floor(Math.min(rate, b.length / 4)); seconds = 2 * Math.floor((b.length - 2 * skip - fade) / rate / 2);
     ch = []; for (let c = 0; c < 2; c++) ch.push(foldChannel(b.getChannelData(Math.min(c, b.numberOfChannels - 1)), skip, seconds * rate, fade, sound.real));
   }
   if (!ch) return null;
@@ -45,16 +41,16 @@ async function beatTrack(id, rate) {
 // Which binaural track plays: the sound itself, or the hum underneath.
 const beatOf = (o) => { const s = byId(SOUNDS, o.sound); return s.beat || (s.id === 'none' || !o.under ? 'none' : HUM.beat); };
 let loopKey = '', loopHeld = null;
-const loopKeyOf = (o, rate) => [o.sound, o.sound === 'mine' ? o.track : '', beatOf(o), rate].join();
+const loopKeyOf = (o, rate) => [o.sound, beatOf(o), rate].join();
 // The sound and the beat, mixed to repeat together. Each part goes round at its own length, and a part that is midway when the
 // loop ends is blended back into where it began.
 async function loop(o, rate) {
   const sound = byId(SOUNDS, o.sound), key = loopKeyOf(o, rate);
   if (key === loopKey && loopHeld) return loopHeld;
   loopHeld = null;
-  const b = await bed(sound, o.track, rate), id = beatOf(o), layers = b ? [[b.ch, b.gain]] : [];
+  const b = await bed(sound, rate), id = beatOf(o), layers = b ? [[b.ch, b.gain]] : [];
   if (id !== 'none') layers.push([await beatTrack(id, rate), BEAT_LEVEL * (sound.beat ? 1 : HUM.level)]);
-  const seconds = id === 'none' ? (b ? b.seconds : 2) : sound.id === 'mine' ? b.seconds : LOOP, total = seconds * rate, blend = Math.min(4, seconds / 4) * rate;
+  const seconds = id === 'none' ? (b ? b.seconds : 2) : LOOP, total = seconds * rate, blend = Math.min(4, seconds / 4) * rate;
   const pcm = new Int16Array(total * 2);
   for (let s = 0; s < seconds; s++) {
     for (let i = 0, at = s * rate; i < rate; i++, at++) for (let c = 0; c < 2; c++) {
@@ -111,7 +107,7 @@ function header(bytes, rate) {
   return h.buffer;
 }
 export async function build(o) {
-  const rate = o.sound === 'mine' ? MUSIC : PLAIN, total = o.minutes * 60;
+  const rate = PLAIN, total = o.minutes * 60;
   const l = await loop(o, rate), v = await voice(byId(VOICES, o.voice).id, rate);
   // With no sound and no voice, nothing would say that the time is up, so one bell does.
   if (o.sound === 'none' && o.voice === 'none') v.close = bell(rate, 1);
@@ -144,7 +140,7 @@ export async function build(o) {
 export const player = new Audio();
 player.preload = 'auto';
 let url = null, ready = null, run = 0;
-const keyOf = (o) => JSON.stringify([o.minutes, o.sound, o.sound === 'mine' ? o.track : 0, o.under, o.voice, o.voiceLevel]);
+const keyOf = (o) => JSON.stringify([o.minutes, o.sound, o.under, o.voice, o.voiceLevel]);
 let queue = Promise.resolve();
 // Mixes ahead of time while the choices are still on screen, so Begin starts at once. Builds run one after another.
 export function prepare(o) {
@@ -175,9 +171,9 @@ export async function begin(o, onBlocked) {
 // The background plays in the player, and a voice says hello over it through Web Audio, so changing the voice never touches the
 // background. Both are mixed at the levels a sit uses, because an iPhone ignores volume set on a player.
 let ctx = null, speaking = null, talk = 0, backdrop = '';
-const hasSound = (o) => o.sound !== 'none' && !(o.sound === 'mine' && !o.track);
+const hasSound = (o) => o.sound !== 'none';
 async function greeting(o, rate) {
-  const x = o.voice === 'bell' ? bell(rate, 1) : (await decode(await fetched('voices/' + o.voice + '/hello.mp3'), 1, rate)).getChannelData(0);
+  const x = o.voice === 'bell' ? bell(rate, 1) : (await decode(await fetched('voices/' + o.voice + '/greeting.mp3'), 1, rate)).getChannelData(0);
   return x.map((v) => limit(v * VOICE_LEVEL * o.voiceLevel));
 }
 function hush() {
@@ -189,7 +185,7 @@ function hush() {
 function quiet() { if (speaking) speaking.gain.disconnect(); hush(); if (ctx) ctx.suspend().catch(() => {}); }
 export async function trySound(o) {
   if (!hasSound(o)) { silence(); return; }
-  const rate = o.sound === 'mine' ? MUSIC : PLAIN, key = loopKeyOf(o, rate);
+  const rate = PLAIN, key = loopKeyOf(o, rate);
   if (key === backdrop && !player.paused) return;
   const mine = ++run, job = queue = queue.catch(() => {}).then(() => { if (mine !== run) throw Error('stale'); return loop(o, rate); });
   const l = await job;
@@ -229,9 +225,3 @@ export const sounding = () => !player.loop && !!url;
 function silence() { run++; backdrop = ''; player.pause(); player.removeAttribute('src'); player.load(); if (url) URL.revokeObjectURL(url); url = null; }
 export function stop() { quiet(); silence(); }
 
-export async function minutesOf(file) {
-  const a = new Audio(), u = URL.createObjectURL(file);
-  try {
-    return await new Promise((yes, no) => { a.onloadedmetadata = () => yes(a.duration / 60); a.onerror = () => no(Error('unreadable')); setTimeout(() => no(Error('unreadable')), 15000); a.preload = 'metadata'; a.src = u; a.load(); });
-  } finally { a.removeAttribute('src'); URL.revokeObjectURL(u); }
-}

@@ -1,7 +1,8 @@
 // The sky, the grain and the three pebbles, drawn on the graphics chip behind the first, setup and sit screens.
 // A pebble is a radius that changes with the angle. Its numbers drift at slow speeds that never line up, so the group doesn't visibly repeat.
 // The words are ordinary page text on top. A phone that can't do this gets still pebbles from style.css.
-const GRAIN = 0.2, SKY_GRAIN = 19;  // Step 2 of five that Mike saw. Step 3, "too much" on a computer, was 0.24 and 22; step 1 was 0.16 and 16.
+const GRAIN = 0.24, SKY_GRAIN = 22;  // Step 3 of five that Mike saw, picked on the iPhone. On a computer it looks coarser. Step 2 is 0.2 and 19; step 1 is 0.16 and 16.
+// The iPhone paints the strip behind its clock in one flat color, so in the shader the grain grows in from the top and leaves no edge.
 const N = 512, S = Math.sin;
 
 const VERT = 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}';
@@ -13,7 +14,7 @@ float mask(vec2 q,vec4 a,vec4 f,vec4 w){vec2 d=q-a.xy;float c=cos(f.z),s=sin(f.z
  float e=a.z*(1.+w.x*sin(2.*h+w.w)+w.y*sin(3.*h+w.w*1.7+1.)+w.z*sin(4.*h-w.w*1.3+2.)),g=unit*.8;return 1.-smoothstep(-g,g,length(d)-e);}
 void main(){vec2 px=vec2(gl_FragCoord.x,view.y-gl_FragCoord.y),q=px*unit+vec2(view.x,0.);float y=q.y/844.;
  vec3 c=mix(sky[0],sky[1],clamp(y/.22,0.,1.));c=mix(c,sky[2],clamp((y-.22)/.2,0.,1.));c=mix(c,sky[3],clamp((y-.42)/.26,0.,1.));c=mix(c,sky[4],clamp((y-.68)/.32,0.,1.));
- c+=(rnd(px,0.)-.5)*skyGrain;
+ c+=(rnd(px,0.)-.5)*skyGrain*smoothstep(0.,110.,q.y);
  float m[3];vec4 t[3];
  for(int i=0;i<3;i++){m[i]=mask(q,at[i],form[i],wave[i]);
   float k=smoothstep(0.,1.,(dot((q-at[i].xy)/(at[i].z*1.32),dir[i])+fade[i].x)/fade[i].y),n=rnd(px,float(i)+1.),on=smoothstep(-.03,.03,k-n);
@@ -71,12 +72,13 @@ export function scene(canvas, night) {
         set('fade', '4fv', night ? [0.02, 0.85, 0.8, 0.26, 0.02, 0.85, 0.8, 0.26, -0.5, 1.1, 0.3, 0.2] : [0.02, 0.85, 0.92, 0.62, 0.02, 0.85, 0.92, 0.62, -0.5, 1.1, 0.74, 0.66]);
         fresh = false;
       }
-      // A tall leaning pebble, a wide one, and an upright one on top that holds the words, so it barely moves. In a sit they spread apart and change more.
-      const cy = (night ? 390 : 288) + 56 * (1 - open), up = S(t * Math.PI / 5), far = night ? 1 + 0.35 * S(t * 0.16 - 0.5) : 0, m = night ? 1.5 : 1, o = 0.2 + 0.8 * open;
+      // A tall leaning pebble, a wide one, and an upright one on top that holds the words, so it barely moves. In a sit they are larger, spread apart up and down, and change more.
+      // The sizes and distances keep them inside 390 wide and above Pause and End through the whole drift.
+      const cy = (night ? 385 : 288) + 56 * (1 - open), up = S(t * Math.PI / 5), far = night ? 1 + 0.35 * S(t * 0.16 - 0.5) : 0, m = night ? 1.5 : 1, o = 0.2 + 0.8 * open;
       set('at', '4fv', [
-        195 - o * (44 + 12 * far + 5 * S(t * 0.2)), cy - o * (14 + 54 * far + 14 * S(t * 0.12)), (night ? 104 : 112) * (1 + 0.03 * up), 0,
-        195 + o * (42 + 8 * far + 5 * S(t * 0.17 + 1)), cy + o * (18 + 62 * far + 14 * S(t * 0.12)), (night ? 98 : 106) * (1 - 0.03 * up), 0,
-        195 + (night ? 16 : 3) * S(t * 0.14), cy + (night ? 18 : 3) * S(t * 0.11 + 1), 116 * (1 + 0.015 * S(t * 0.63 + 1)), 0]);
+        195 - o * ((night ? 18 : 44) + 12 * far + 5 * S(t * 0.2)), cy - o * (14 + 86 * far + 14 * S(t * 0.12)), (night ? 135 : 112) * (1 + 0.03 * up), 0,
+        195 + o * ((night ? 12 : 42) + 8 * far + 5 * S(t * 0.17 + 1)), cy + o * (18 + 90 * far + 14 * S(t * 0.12)), (night ? 127 : 106) * (1 - 0.03 * up), 0,
+        195 + (night ? 16 : 3) * S(t * 0.14), cy + (night ? 18 : 3) * S(t * 0.11 + 1), (night ? 151 : 116) * (1 + 0.015 * S(t * 0.63 + 1)), 0]);
       const f = night ? 0.07 : 0.01;
       set('form', '4fv', [
         0.86 + 0.05 * m * S(t * 0.19), 1.16 - 0.05 * m * S(t * 0.19), 0.42 + 0.2 * m * S(t * 0.13), 0,
