@@ -10,14 +10,14 @@
 //   - A day with nothing logged has no entry. The app never records a miss.
 // The document is saved twice (IndexedDB and localStorage) and the copy with the higher rev wins when the app opens.
 // The state at the start of each day of use is also kept, for the last 14 of them.
-const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 9;
+const DB = 'be-well', MIRROR = 'be-well-records', SCHEMA = 10;
 export const MEDITATE = 'meditate';
 
 export const dayKey = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 
 const fresh = () => ({
   app: 'be-well', schema: SCHEMA, rev: 0, practices: [], days: {}, sits: [],
-  settings: { theme: 'Fern', sound: 'none', voice: 'none', under: true, voiceLevel: 1, awake: true },
+  settings: { theme: 'Fern', sound: 'none', voice: 'none', under: true, balance: 0, awake: true },
 });
 const isObject = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
@@ -56,6 +56,10 @@ function upgrade(doc) {
   if (!(doc.schema >= 9)) {  // Gacrux left the list. Past sits keep the name.
     if (doc.settings.voice === 'gacrux') doc.settings.voice = 'monique';
     doc.schema = 9;
+  }
+  if (!(doc.schema >= 10)) {  // One balance replaced the voice's three levels. Each level lands where it sounds the same against the background.
+    doc.settings.balance = { 0.7: 2, 1.35: -2 }[doc.settings.voiceLevel] || 0;
+    delete doc.settings.voiceLevel; doc.schema = 10;
   }
   return doc;
 }

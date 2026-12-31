@@ -1,7 +1,7 @@
 import { VERSION, TIMES, START_MINUTES, SOUNDS, VOICES, THEMES, MAX_PRACTICES } from './config.js';
 import * as store from './store.js';
 import { scene } from './look.js';
-import { prepare, begin, trySound, tryVoice, unlock, stop, player, sounding } from './audio.js';
+import { prepare, begin, trySound, tryVoice, tryBalance, endSample, unlock, stop, player, sounding } from './audio.js';
 
 const $ = (id) => document.getElementById(id), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const iPhone = /iPhone|iPod|iPad/.test(navigator.userAgent), installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -83,7 +83,6 @@ function drawPlan() {
 function plan() { minutes = START_MINUTES; timeWheel.set(TIMES.indexOf(minutes)); drawPlan(); go('start'); unlock(); }
 
 // ---- the Sound and Voice panels ----
-const LEVELS = [[0.7, 'Softer'], [1, 'Medium'], [1.35, 'Louder']];
 const option = (on, act, ...kids) => el('button', { className: 'pill', 'aria-pressed': on, onclick: act }, ...kids);
 function pickSound(id) {
   change({ sound: id }); drawSounds(); drawPlan(); taste('sound'); mixSoon();
@@ -103,8 +102,17 @@ function drawVoices() {
   const now = VOICES[byId(VOICES, set.voice)], choose = (more) => { change(more); drawVoices(); drawPlan(); taste('voice'); mixSoon(); };
   redraw('voice-options', [
     el('div', { className: 'options voices' }, ...[...VOICES.filter((x) => x.id !== 'none'), VOICES[0]].map((x) => option(x === now, () => choose({ voice: x.id }), x.name))),
-    el('h2', {}, 'How loud'),
-    el('div', { className: 'options levels' }, ...LEVELS.map(([v, name]) => { const b = option(set.voiceLevel === v, () => choose({ voiceLevel: v }), name); b.disabled = now.id === 'none'; return b; }))]);
+    balance()]);
+}
+// One slider from the voice to the background. Both play while it moves.
+function balance() {
+  const off = set.voice === 'none' || set.sound === 'none', say = (v) => v < 0 ? 'More voice, ' + -v + ' of 10' : v > 0 ? 'More background, ' + v + ' of 10' : 'Even';
+  const s = el('input', { type: 'range', id: 'balance', min: -10, max: 10, step: 1, disabled: off, 'aria-label': 'Balance between voice and background', 'aria-valuetext': say(set.balance) });
+  s.value = off ? 0 : set.balance;
+  s.addEventListener('input', () => { set.balance = +s.value; s.setAttribute('aria-valuetext', say(set.balance)); if (screen() === 'start' && !sit) tryBalance(choices()).catch(() => {}); });
+  s.addEventListener('change', () => { change({ balance: +s.value }); mixSoon(); });
+  return el('div', { className: 'balance' + (off ? ' off' : '') }, el('div', { className: 'ends', 'aria-hidden': 'true' }, el('span', {}, 'Voice'), el('span', {}, 'Background')), s,
+    el('p', {}, off ? 'Pick both a voice and a sound to set this.' : 'Slide toward the one you want to hear more.'));
 }
 // Draws a panel again without losing the place of someone using a keyboard or VoiceOver.
 function redraw(id, kids) {
@@ -118,12 +126,12 @@ function pick(kind) {
 }
 function unpick() {
   const kind = stage.dataset.pick; if (!kind) return;
-  delete stage.dataset.pick; $('pick-' + kind).inert = true; document.querySelector('.plan').inert = false; $(kind).focus({ preventScroll: true });
+  delete stage.dataset.pick; endSample(); $('pick-' + kind).inert = true; document.querySelector('.plan').inert = false; $(kind).focus({ preventScroll: true });
 }
 addEventListener('keydown', (e) => { if (e.key === 'Escape') unpick(); });
 
 // ---- the sit ----
-const choices = () => ({ minutes, sound: set.sound, under: set.under, voice: set.voice, voiceLevel: set.voiceLevel });
+const choices = () => ({ minutes, sound: set.sound, under: set.under, voice: set.voice, balance: set.balance });
 let mixTimer, wakeLock = null, sit = null, hush;
 function mixSoon() { clearTimeout(mixTimer); mixTimer = setTimeout(() => { if (screen() === 'start' && !sit) prepare(choices()).catch(() => {}); }, 350); }
 

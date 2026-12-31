@@ -9,6 +9,10 @@ const PLAIN = 24000;  // samples per second
 const BED_LEVEL = 0.055, BEAT_LEVEL = 1.35, LOOP = 180, VOICE_LEVEL = 1.5, BELL_LEVEL = 0.38 / VOICE_LEVEL, OPEN_AT = 6, FADE_OUT = 9;
 // From the setup screen into a sit, in seconds, at the pace the pebbles breathe: 4 out, 5 in. They cross by two, so the turn is quiet but never empty.
 const OUT = 4, IN_AT = 2, IN = 5;
+// The balance between voice and background goes from -10 (toward the voice) to 10, at 1.5 decibels a step. 0 is the mix as designed.
+// It only ever turns one of the two down, so nothing gets louder than it was made to be. On its own, each plays in full.
+const STEP = 1.5, turned = (steps) => 10 ** (-STEP * steps / 20);
+const levels = (o) => { const b = o.voice === 'none' || o.sound === 'none' ? 0 : o.balance || 0; return { voice: turned(Math.max(0, b)), bed: turned(Math.max(0, -b)) }; };
 const rise = (t) => { const u = Math.min(1, Math.max(0, (t - IN_AT) / IN)); return 0.5 - 0.5 * Math.cos(Math.PI * u); };
 const breathe = () => new Promise((r) => setTimeout(r));
 const byId = (list, id) => list.find((x) => x.id === id) || list[0];
@@ -69,6 +73,12 @@ async function loop(o, rate) {
   }
   loopKey = key; return loopHeld = { pcm, seconds, blob: new Blob([pcm]) };
 }
+async function turnedDown(l, gain) {
+  if (gain === 1) return l;
+  const pcm = new Int16Array(l.pcm.length);
+  for (let i = 0; i < pcm.length; i++) { pcm[i] = Math.round(l.pcm[i] * gain); if (i % 960000 === 0) await breathe(); }
+  return { pcm, seconds: l.seconds, blob: new Blob([pcm]) };
+}
 const limit = (v) => { const a = Math.abs(v); return a <= 0.75 ? v : Math.sign(v) * (0.75 + 0.24 * Math.tanh((a - 0.75) / 0.24)); };
 
 // ---- voices ----
@@ -111,7 +121,7 @@ function header(bytes, rate) {
 }
 export async function build(o) {
   const rate = PLAIN, total = o.minutes * 60;
-  const l = await loop(o, rate), v = await voice(byId(VOICES, o.voice).id, rate);
+  const level = levels(o), l = await turnedDown(await loop(o, rate), level.bed), v = await voice(byId(VOICES, o.voice).id, rate);
   // With no sound and no voice, nothing would say that the time is up, so one bell does.
   if (o.sound === 'none' && o.voice === 'none') v.close = bell(rate, 1);
   const cues = plan(total, v, PAUSE, rate, hasSound(o) ? IN_AT + IN + 2 : OPEN_AT);  // the voice waits until the sound is back
@@ -127,7 +137,7 @@ export async function build(o) {
   for (const [a, b] of own) {
     plainUntil(at, a);
     const n = (b - a) * rate, from = a * rate, end = total * rate, talk = new Float32Array(n), pcm = new Int16Array(n * 2);
-    for (const c of cues) { const start = Math.round(c.at * rate) - from; for (let i = Math.max(0, -start); i < c.clip.length && start + i < n; i++) talk[start + i] += c.clip[i] * VOICE_LEVEL * o.voiceLevel; }
+    for (const c of cues) { const start = Math.round(c.at * rate) - from; for (let i = Math.max(0, -start); i < c.clip.length && start + i < n; i++) talk[start + i] += c.clip[i] * VOICE_LEVEL * level.voice; }
     for (let i = 0; i < n; i++) {
       const t = from + i, k = 2 * (t % period), g = Math.min(rise(t / rate), (end - 1 - t) / (FADE_OUT * rate));
       pcm[2 * i] = limit(l.pcm[k] / 32767 * g + talk[i]) * 32767; pcm[2 * i + 1] = limit(l.pcm[k + 1] / 32767 * g + talk[i]) * 32767;
@@ -143,7 +153,7 @@ export async function build(o) {
 export const player = new Audio();
 player.preload = 'auto';
 let url = null, ready = null, run = 0;
-const keyOf = (o) => JSON.stringify([o.minutes, o.sound, o.under, o.voice, o.voiceLevel]);
+const keyOf = (o) => JSON.stringify([o.minutes, o.sound, o.under, o.voice, o.balance]);
 let queue = Promise.resolve();
 // Mixes ahead of time while the choices are still on screen, so Begin starts at once. Builds run one after another.
 export function prepare(o) {
@@ -190,11 +200,11 @@ async function awake() {
   return ctx.state === 'running';
 }
 let resting; const rest = () => { clearTimeout(resting); resting = setTimeout(() => { if (ctx && !preview && !speaking) ctx.suspend().catch(() => {}); }, 6000); };
-// Each sound goes through three level controls in a row: its fade in, its fade out, and a quick stop that works in the middle of either.
-function start(buffer, repeat) {
-  const source = ctx.createBufferSource(), gains = [0, 1, 2].map(() => ctx.createGain());
-  source.buffer = buffer; source.loop = repeat; source.connect(gains[0]).connect(gains[1]).connect(gains[2]).connect(ctx.destination);
-  source.onended = () => gains[2].disconnect(); source.start();
+// Each sound goes through four level controls in a row: its fade in, its fade out, a quick stop that works in the middle of either, and the balance.
+function start(buffer, repeat, level) {
+  const source = ctx.createBufferSource(), gains = [0, 1, 2, 3].map(() => ctx.createGain());
+  source.buffer = buffer; source.loop = repeat; source.connect(gains[0]).connect(gains[1]).connect(gains[2]).connect(gains[3]).connect(ctx.destination);
+  gains[3].gain.value = level; source.onended = () => gains[3].disconnect(); source.start();
   return { source, gains };
 }
 // Eases a sound out along half a wave, with no corner at either end.
@@ -208,10 +218,17 @@ function endPreview(seconds) { if (!preview) return; const p = leaving = preview
 function cut() { endPreview(0.2); if (leaving && !leaving.cut) { leaving.cut = true; try { ease(leaving, 0.2, 2); } catch (e) { /* it had ended */ } } leaving = null; }
 async function greeting(o, rate) {
   const x = o.voice === 'bell' ? bell(rate, 1) : (await decode(await fetched('voices/' + o.voice + '/greeting.mp3'), 1, rate)).getChannelData(0);
-  return x.map((v) => limit(v * VOICE_LEVEL * o.voiceLevel));
+  return x.map((v) => limit(v * VOICE_LEVEL));
+}
+// Moves what is playing now to the balance in o.
+function level(o) {
+  if (!ctx) return;
+  const to = levels(o);
+  for (const [s, v] of [[preview, to.bed], [speaking, to.voice]]) if (s) s.gains[3].gain.setTargetAtTime(v, ctx.currentTime, 0.06);
 }
 function hush(fade = 0.06) { talk++; if (!speaking) return; const s = speaking; speaking = null; ease(s, fade); rest(); }
 export async function trySound(o) {
+  level(o);
   if (!hasSound(o)) { run++; endPreview(0.6); return; }
   const rate = PLAIN, key = loopKeyOf(o, rate);
   if (preview && preview.key === key) return;
@@ -221,20 +238,37 @@ export async function trySound(o) {
   const n = l.pcm.length / 2, b = ctx.createBuffer(2, n, rate), x = b.getChannelData(0), y = b.getChannelData(1);
   for (let i = 0; i < n; i++) { x[i] = l.pcm[2 * i] / 32767; y[i] = l.pcm[2 * i + 1] / 32767; }
   endPreview(0.8);
-  preview = { key, ...start(b, true) }; const g = preview.gains[0].gain, now = ctx.currentTime;
+  preview = { key, ...start(b, true, levels(o).bed) }; const g = preview.gains[0].gain, now = ctx.currentTime;
   g.setValueAtTime(0, now); g.linearRampToValueAtTime(1, now + 1);
 }
 export async function tryVoice(o) {
-  hush();
+  hush(); level(o);
   const mine = talk;
   if (o.voice === 'none') return;
   if (hasSound(o)) await trySound(o).catch(() => {});
   if (mine !== talk || !(await awake())) return;
   const x = await greeting(o, ctx.sampleRate);
-  if (mine !== talk) return;
-  const b = ctx.createBuffer(1, x.length, ctx.sampleRate); b.copyToChannel(x, 0);
-  const s = speaking = start(b, false); s.source.onended = () => { s.gains[2].disconnect(); if (speaking === s) { speaking = null; rest(); } };
+  if (mine === talk) speak(x, o);
 }
+function speak(x, o, sample) {
+  const b = ctx.createBuffer(1, x.length, ctx.sampleRate); b.copyToChannel(x, 0);
+  const s = speaking = { sample, ...start(b, false, levels(o).voice) }; s.source.onended = () => { s.gains[3].disconnect(); if (speaking === s) { speaking = null; rest(); } };
+}
+// While the balance moves, the voice speaks the first part of the opening over the background, so both can be heard changing.
+// It speaks to the end of that part, and starts again if the balance is moved after that.
+let wanted = null, fetching = false;
+export async function tryBalance(o) {
+  wanted = o; level(o);
+  if (fetching || (speaking && speaking.sample)) return;
+  hush(0.3); const mine = talk; fetching = true;
+  try {
+    if (!preview) await trySound(o).catch(() => {});
+    if (mine !== talk || !(await awake())) return;
+    const rate = ctx.sampleRate, x = o.voice === 'bell' ? bell(rate, 3) : (await decode(await fetched('voices/' + o.voice + '/1.mp3'), 1, rate)).getChannelData(0);
+    if (mine === talk) { speak(x.map((v) => limit(v * VOICE_LEVEL)), wanted, true); level(wanted); }
+  } finally { fetching = false; }
+}
+export function endSample() { if (fetching || (speaking && speaking.sample)) hush(1); }
 // iPhone only lets sound start by itself after a tap has once started it, so this is called from the tap that opens the setup screen.
 // playback: Web Audio alone would be silent while the phone's ring switch is off.
 export function unlock() {
