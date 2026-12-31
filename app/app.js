@@ -1,7 +1,7 @@
 import { VERSION, TIMES, START_MINUTES, SOUNDS, VOICES, THEMES, MAX_PRACTICES } from './config.js';
 import * as store from './store.js';
 import { scene } from './look.js';
-import { prepare, begin, trySound, tryVoice, tryBalance, endSample, unlock, stop, player, sounding } from './audio.js';
+import { prepare, begin, trySound, tryVoice, tryBalance, endSample, resume, carryOn, unlock, stop, player, sounding } from './audio.js';
 
 const $ = (id) => document.getElementById(id), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion: reduce)');
 const iPhone = /iPhone|iPod|iPad/.test(navigator.userAgent), installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -102,15 +102,15 @@ function drawVoices() {
   const now = VOICES[byId(VOICES, set.voice)], choose = (more) => { change(more); drawVoices(); drawPlan(); taste('voice'); mixSoon(); };
   redraw('voice-options', [
     el('div', { className: 'options voices' }, ...[...VOICES.filter((x) => x.id !== 'none'), VOICES[0]].map((x) => option(x === now, () => choose({ voice: x.id }), x.name))),
-    balance()]);
+    balance('balance', () => { if (screen() === 'start' && !sit) tryBalance(choices()).catch(() => {}); }, mixSoon)]);
 }
 // One slider from the voice to the background. Both play while it moves.
-function balance() {
+function balance(id, moved, chosen) {
   const off = set.voice === 'none' || set.sound === 'none', say = (v) => v < 0 ? 'More voice, ' + -v + ' of 10' : v > 0 ? 'More background, ' + v + ' of 10' : 'Even';
-  const s = el('input', { type: 'range', id: 'balance', min: -10, max: 10, step: 1, disabled: off, 'aria-label': 'Balance between voice and background', 'aria-valuetext': say(set.balance) });
+  const s = el('input', { type: 'range', id, min: -10, max: 10, step: 1, disabled: off, 'aria-label': 'Balance between voice and background', 'aria-valuetext': say(set.balance) });
   s.value = off ? 0 : set.balance;
-  s.addEventListener('input', () => { set.balance = +s.value; s.setAttribute('aria-valuetext', say(set.balance)); if (screen() === 'start' && !sit) tryBalance(choices()).catch(() => {}); });
-  s.addEventListener('change', () => { change({ balance: +s.value }); mixSoon(); });
+  s.addEventListener('input', () => { set.balance = +s.value; s.setAttribute('aria-valuetext', say(set.balance)); moved(); });
+  s.addEventListener('change', () => { change({ balance: +s.value }); moved(); chosen(); });
   return el('div', { className: 'balance' + (off ? ' off' : '') }, el('div', { className: 'ends', 'aria-hidden': 'true' }, el('span', {}, 'Voice'), el('span', {}, 'Background')), s,
     el('p', {}, off ? 'Pick both a voice and a sound to set this.' : 'Slide toward the one you want to hear more.'));
 }
@@ -150,7 +150,7 @@ async function startSit() {
   drawPlan();
   const o = choices(), now = new Date();
   sit = { id: 's-' + now.getTime().toString(36), day: store.dayKey(now), started: now.toISOString(), minutes, sound: o.sound, voice: o.voice, seconds: 0 };
-  noteProgress(); go('sit'); showEnding(false); keepAwake();
+  mixed = o.balance; noteProgress(); go('sit'); showEnding(false); keepAwake();
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: 'Be Well', artist: SOUNDS[byId(SOUNDS, o.sound)].name, artwork: [{ src: new URL('icon-be-512.png', import.meta.url).href, sizes: '512x512', type: 'image/png' }] });
     // No skipping from the lock screen: one bump would jump past the check-in.
@@ -189,22 +189,39 @@ function showEnding(on, held) {
   clearTimeout(hush);
   $('ending').classList.toggle('on', on); $('resume').hidden = !held; $('pause').hidden = held || !sounding(); $('ending').inert = !on;
   $('paused').textContent = held ? 'Paused' : ''; $('paused').classList.toggle('on', !!held);
+  if (!held) { $('mix').classList.remove('on'); $('mix').inert = true; clearTimeout(remix); }
   if (on && !held) hush = setTimeout(() => showEnding(false), 5000);
 }
-function paused() { if (sit) showEnding(true, true); }
+function paused() { if (!sit) return; showEnding(true, true); drawMix(); }
+// The balance on the Pause screen. The sit is one finished track, so a change is mixed again from the second where it stopped.
+let mixed = 0, remix;
+const changed = () => ({ ...choices(), from: player.currentTime });
+function drawMix() {
+  const m = $('mix'); if (m.classList.contains('on') || !sounding() || set.sound === 'none' || set.voice === 'none') return;
+  m.replaceChildren(balance('mix-balance', () => { if (sit && player.paused && sounding()) tryBalance(choices(), player.currentTime).catch(() => {}); },
+    () => { clearTimeout(remix); remix = setTimeout(() => { if (sit && player.paused && sounding() && set.balance !== mixed) prepare(changed()).catch(() => {}); }, 350); }));
+  m.classList.add('on'); m.inert = false;
+}
+async function resumeSit() {
+  keepAwake();
+  if (set.balance === mixed || !sounding()) { carryOn().catch(() => {}); return; }
+  const o = changed(), mine = sit; showEnding(false);
+  if (await resume(o, () => paused()) && sit === mine) mixed = o.balance;
+}
 player.addEventListener('timeupdate', () => { if (sit && sounding() && player.currentTime - sit.seconds >= 5) { sit.seconds = Math.floor(player.currentTime); noteProgress(); } });
 player.addEventListener('pause', () => { if (sit && sounding() && !player.ended && player.currentTime > 0) { sit.seconds = Math.floor(player.currentTime); noteProgress(); paused(); } });
 player.addEventListener('playing', () => {
   if (!sit || !sounding()) return;
   // If the phone dropped the track during a call or another app, it starts again from the top. Go back to where the sit was.
   if (player.currentTime < sit.seconds - 10) player.currentTime = sit.seconds;
+  if ($('mix').classList.contains('on')) carryOn().catch(() => {});  // resumed from the lock screen: the slider's sample stops
   showEnding(false);
 });
 player.addEventListener('ended', () => endSit(true));
 $('wake').onclick = () => { if (player.paused && sounding()) paused(); else showEnding(!$('ending').classList.contains('on')); };
 $('pause').onclick = () => player.pause();
 $('end').onclick = () => endSit(false);
-$('resume').onclick = () => { player.play().catch(() => {}); keepAwake(); };
+$('resume').onclick = resumeSit;
 
 // ---- calendar ----
 const NS = 'http://www.w3.org/2000/svg', RADII = [15.6, 18.4, 21.2, 24];

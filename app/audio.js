@@ -13,6 +13,7 @@ const OUT = 4, IN_AT = 2, IN = 5;
 // It only ever turns one of the two down, so nothing gets louder than it was made to be. On its own, each plays in full.
 const STEP = 1.5, turned = (steps) => 10 ** (-STEP * steps / 20);
 const levels = (o) => { const b = o.voice === 'none' || o.sound === 'none' ? 0 : o.balance || 0; return { voice: turned(Math.max(0, b)), bed: turned(Math.max(0, -b)) }; };
+const BACK = 2;  // seconds that a sit takes to fade in after its balance was changed
 const rise = (t) => { const u = Math.min(1, Math.max(0, (t - IN_AT) / IN)); return 0.5 - 0.5 * Math.cos(Math.PI * u); };
 const breathe = () => new Promise((r) => setTimeout(r));
 const byId = (list, id) => list.find((x) => x.id === id) || list[0];
@@ -119,14 +120,18 @@ function header(bytes, rate) {
   h.setUint16(32, 4, true); h.setUint16(34, 16, true); text(36, 'data'); h.setUint32(40, bytes, true);
   return h.buffer;
 }
+const openAt = (o) => hasSound(o) ? IN_AT + IN + 2 : OPEN_AT;  // the voice waits until the sound is back
 export async function build(o) {
   const rate = PLAIN, total = o.minutes * 60;
   const level = levels(o), l = await turnedDown(await loop(o, rate), level.bed), v = await voice(byId(VOICES, o.voice).id, rate);
   // With no sound and no voice, nothing would say that the time is up, so one bell does.
   if (o.sound === 'none' && o.voice === 'none') v.close = bell(rate, 1);
-  const cues = plan(total, v, PAUSE, rate, hasSound(o) ? IN_AT + IN + 2 : OPEN_AT);  // the voice waits until the sound is back
+  const cues = plan(total, v, PAUSE, rate, openAt(o));
   // Whole-second spans that need mixing of their own, joined where they touch.
-  const spans = [[0, IN_AT + IN], ...cues.map((c) => [Math.floor(c.at), Math.ceil(c.at + c.clip.length / rate)]), [total - FADE_OUT, total]].sort((a, b) => a[0] - b[0]);
+  // from: this mix takes over a paused sit at that second. It is silent just before it, in case the player lands early, and then fades in.
+  const { from: back } = o, takes = back === undefined ? [] : [[Math.max(0, Math.floor(back) - 1), Math.min(total, Math.ceil(back) + BACK)]];
+  const returning = (t) => back === undefined || t < back - 1 ? 1 : 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, (t - back) / BACK)));
+  const spans = [[0, IN_AT + IN], ...takes, ...cues.map((c) => [Math.floor(c.at), Math.ceil(c.at + c.clip.length / rate)]), [total - FADE_OUT, total]].sort((a, b) => a[0] - b[0]);
   const own = [];
   for (const s of spans) { const last = own[own.length - 1]; if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]); else own.push([...s]); }
   const parts = [header(total * rate * 4, rate)], period = l.seconds * rate;
@@ -139,8 +144,8 @@ export async function build(o) {
     const n = (b - a) * rate, from = a * rate, end = total * rate, talk = new Float32Array(n), pcm = new Int16Array(n * 2);
     for (const c of cues) { const start = Math.round(c.at * rate) - from; for (let i = Math.max(0, -start); i < c.clip.length && start + i < n; i++) talk[start + i] += c.clip[i] * VOICE_LEVEL * level.voice; }
     for (let i = 0; i < n; i++) {
-      const t = from + i, k = 2 * (t % period), g = Math.min(rise(t / rate), (end - 1 - t) / (FADE_OUT * rate));
-      pcm[2 * i] = limit(l.pcm[k] / 32767 * g + talk[i]) * 32767; pcm[2 * i + 1] = limit(l.pcm[k + 1] / 32767 * g + talk[i]) * 32767;
+      const t = from + i, k = 2 * (t % period), g = Math.min(rise(t / rate), (end - 1 - t) / (FADE_OUT * rate)), q = returning(t / rate);
+      pcm[2 * i] = limit((l.pcm[k] / 32767 * g + talk[i]) * q) * 32767; pcm[2 * i + 1] = limit((l.pcm[k + 1] / 32767 * g + talk[i]) * q) * 32767;
       if (i % (rate * 5) === 0) await breathe();
     }
     parts.push(new Blob([pcm])); at = b;
@@ -152,8 +157,8 @@ export async function build(o) {
 // ---- playing ----
 export const player = new Audio();
 player.preload = 'auto';
-let url = null, ready = null, run = 0;
-const keyOf = (o) => JSON.stringify([o.minutes, o.sound, o.under, o.voice, o.balance]);
+let url = null, track = null, ready = null, run = 0;
+const keyOf = (o) => JSON.stringify([o.minutes, o.sound, o.under, o.voice, o.balance, o.from]);
 let queue = Promise.resolve();
 // Mixes ahead of time while the choices are still on screen, so Begin starts at once. Builds run one after another.
 export function prepare(o) {
@@ -164,7 +169,7 @@ export function prepare(o) {
   mine.job.catch(() => { if (ready === mine) ready = null; });
   return mine.job;
 }
-function use(blob, repeat) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob); player.loop = repeat; player.src = url; }
+function use(blob, repeat) { if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(track = blob); player.loop = repeat; player.src = url; }
 // Silence on repeat. It holds the iPhone's permission to play for the sit that follows.
 function hold() { use(new Blob([header(PLAIN * 40, PLAIN), new Int16Array(PLAIN * 20)], { type: 'audio/wav' }), true); return player.play(); }
 // Call from a tap. The sit's track starts with silence and then a slow fade in. The background from the setup screen carries on at
@@ -186,6 +191,31 @@ export async function begin(o, onBlocked) {
   if (mine === run) endPreview(Math.max(0.3, OUT - player.currentTime));
   return mine === run ? held.track : null;
 }
+// Call from a tap. Carries a paused sit on with a new balance: the same track mixed again, from the second where it stopped (o.from).
+// Like Begin, it holds the player with silence if the mix isn't ready. If the mix fails, the sit goes on as it was.
+export async function resume(o, onBlocked) {
+  const mine = ++run, was = track, job = prepare(o), held = ready;
+  hush(0.6);
+  const go = async (blob) => {
+    use(blob, false); const here = url;
+    player.addEventListener('loadedmetadata', () => { if (url === here) player.currentTime = o.from; }, { once: true });
+    await player.play();
+  };
+  try {
+    if (held.track) await go(held.track.blob);
+    else {
+      hold().catch(() => {});
+      let blob, same = true; try { blob = (await job).blob; } catch (e) { blob = was; same = false; }
+      if (mine !== run) return null;
+      await go(blob); if (!same) { endPreview(0.6); return false; }
+    }
+  } catch (e) { if (mine === run) { cut(); onBlocked(); } return null; }
+  while (preview && mine === run && !player.paused && player.currentTime < o.from) await new Promise((r) => setTimeout(r, 20));
+  if (mine === run) endPreview(BACK);
+  return true;
+}
+// Ends what the slider was playing when the sit goes on by itself, unchanged.
+export function carryOn() { hush(0.3); endPreview(0.3); return player.play(); }
 player.addEventListener('pause', () => { if (sounding() && player.currentTime > 0) cut(); });
 
 // ---- trying sounds and voices on the setup screen ----
@@ -201,10 +231,10 @@ async function awake() {
 }
 let resting; const rest = () => { clearTimeout(resting); resting = setTimeout(() => { if (ctx && !preview && !speaking) ctx.suspend().catch(() => {}); }, 6000); };
 // Each sound goes through four level controls in a row: its fade in, its fade out, a quick stop that works in the middle of either, and the balance.
-function start(buffer, repeat, level) {
+function start(buffer, repeat, level, at = 0) {
   const source = ctx.createBufferSource(), gains = [0, 1, 2, 3].map(() => ctx.createGain());
   source.buffer = buffer; source.loop = repeat; source.connect(gains[0]).connect(gains[1]).connect(gains[2]).connect(gains[3]).connect(ctx.destination);
-  gains[3].gain.value = level; source.onended = () => gains[3].disconnect(); source.start();
+  gains[3].gain.value = level; source.onended = () => gains[3].disconnect(); source.start(0, at);
   return { source, gains };
 }
 // Eases a sound out along half a wave, with no corner at either end.
@@ -227,7 +257,7 @@ function level(o) {
   for (const [s, v] of [[preview, to.bed], [speaking, to.voice]]) if (s) s.gains[3].gain.setTargetAtTime(v, ctx.currentTime, 0.06);
 }
 function hush(fade = 0.06) { talk++; if (!speaking) return; const s = speaking; speaking = null; ease(s, fade); rest(); }
-export async function trySound(o) {
+export async function trySound(o, at = 0) {
   level(o);
   if (!hasSound(o)) { run++; endPreview(0.6); return; }
   const rate = PLAIN, key = loopKeyOf(o, rate);
@@ -238,7 +268,7 @@ export async function trySound(o) {
   const n = l.pcm.length / 2, b = ctx.createBuffer(2, n, rate), x = b.getChannelData(0), y = b.getChannelData(1);
   for (let i = 0; i < n; i++) { x[i] = l.pcm[2 * i] / 32767; y[i] = l.pcm[2 * i + 1] / 32767; }
   endPreview(0.8);
-  preview = { key, ...start(b, true, levels(o).bed) }; const g = preview.gains[0].gain, now = ctx.currentTime;
+  preview = { key, ...start(b, true, levels(o).bed, at % l.seconds) }; const g = preview.gains[0].gain, now = ctx.currentTime;
   g.setValueAtTime(0, now); g.linearRampToValueAtTime(1, now + 1);
 }
 export async function tryVoice(o) {
@@ -250,23 +280,28 @@ export async function tryVoice(o) {
   const x = await greeting(o, ctx.sampleRate);
   if (mine === talk) speak(x, o);
 }
-function speak(x, o, sample) {
-  const b = ctx.createBuffer(1, x.length, ctx.sampleRate); b.copyToChannel(x, 0);
-  const s = speaking = { sample, ...start(b, false, levels(o).voice) }; s.source.onended = () => { s.gains[3].disconnect(); if (speaking === s) { speaking = null; rest(); } };
+function speak(x, o, sample, rate = ctx.sampleRate, ended) {
+  const b = ctx.createBuffer(1, x.length, rate); b.copyToChannel(x, 0);
+  const s = speaking = { sample, ...start(b, false, levels(o).voice) }; s.source.onended = () => { s.gains[3].disconnect(); if (speaking === s) { speaking = null; rest(); if (ended) ended(); } };
 }
 // While the balance moves, the voice speaks the first part of the opening over the background, so both can be heard changing.
 // It speaks to the end of that part, and starts again if the balance is moved after that.
+// at: in a paused sit, the second where it stopped. Then it says the last thing that was said, and the background ends with it.
 let wanted = null, fetching = false;
-export async function tryBalance(o) {
+export async function tryBalance(o, at) {
   wanted = o; level(o);
   if (fetching || (speaking && speaking.sample)) return;
   hush(0.3); const mine = talk; fetching = true;
   try {
-    if (!preview) await trySound(o).catch(() => {});
+    if (!preview) await trySound(o, at).catch(() => {});
     if (mine !== talk || !(await awake())) return;
-    const rate = ctx.sampleRate, x = o.voice === 'bell' ? bell(rate, 3) : (await decode(await fetched('voices/' + o.voice + '/1.mp3'), 1, rate)).getChannelData(0);
-    if (mine === talk) { speak(x.map((v) => limit(v * VOICE_LEVEL)), wanted, true); level(wanted); }
+    const rate = at === undefined ? ctx.sampleRate : PLAIN, x = o.voice === 'bell' ? bell(rate, 3) : at !== undefined ? await lastSaid(o, at) : (await decode(await fetched('voices/' + o.voice + '/1.mp3'), 1, rate)).getChannelData(0);
+    if (mine === talk) { speak(x.map((v) => limit(v * VOICE_LEVEL)), wanted, true, rate, at === undefined ? null : () => endPreview(1.5)); level(wanted); }
   } finally { fetching = false; }
+}
+async function lastSaid(o, at) {
+  const v = await voice(o.voice, PLAIN), cues = plan(o.minutes * 60, v, PAUSE, PLAIN, openAt(o)).slice(0, -1), said = cues.filter((c) => c.at <= at);
+  return (said.length ? said[said.length - 1] : cues[0]).clip;
 }
 export function endSample() { if (fetching || (speaking && speaking.sample)) hush(1); }
 // iPhone only lets sound start by itself after a tap has once started it, so this is called from the tap that opens the setup screen.
@@ -278,6 +313,6 @@ export function unlock() {
 }
 
 export const sounding = () => !player.loop && !!url;
-function silence() { run++; player.pause(); player.removeAttribute('src'); player.load(); if (url) URL.revokeObjectURL(url); url = null; }
+function silence() { run++; player.pause(); player.removeAttribute('src'); player.load(); if (url) URL.revokeObjectURL(url); url = track = null; }
 export function stop() { hush(0.15); cut(); silence(); }
 
