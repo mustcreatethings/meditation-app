@@ -61,7 +61,8 @@ export function scene(canvas, night) {
     paint(fade) { const next = colors(night); from = now && fade ? now : next; to = next; since = performance.now(); fresh = true; },
     // t in seconds. open goes from 0 to 1 as the app opens: the colored pebbles start tucked behind the light one.
     // into goes from 0 to 1 as a sit starts: its pebbles begin where the setup screen left them, then grow and spread.
-    draw(t, open = 1, into = 1) {
+    // near goes from 0 to 1 over a sit: its pebbles slowly gather until, when the time is up, they lie on each other as nearly one shape.
+    draw(t, open = 1, into = 1, near = 0) {
       if (!gl || !to) return;
       const { g, set } = gl, k = Math.min(1, (performance.now() - since) / 700);
       if (fresh || from !== to) {
@@ -76,20 +77,29 @@ export function scene(canvas, night) {
       // A tall leaning pebble, a wide one, and an upright one on top that holds the words, so it barely moves. In a sit they are larger, spread apart up and down, and change more.
       // The sizes and distances keep them inside 390 wide and above Pause and End through the whole drift.
       const e = night ? into : 0, mix = (day, sit) => day + (sit - day) * e;
-      const cy = mix(288, 385) + 56 * (1 - open), up = S(t * Math.PI / 5), far = e * (1 + 0.35 * S(t * 0.16 - 0.5)), m = mix(1, 1.5), o = 0.2 + 0.8 * open;
-      set('at', '4fv', [
+      const cy = mix(288, 385) + 56 * (1 - open), up = S(t * Math.PI / 5), far = e * 0.85 * (1 + 0.2 * S(t * 0.16 - 0.5)), m = mix(1, 1.5), o = 0.2 + 0.8 * open;
+      const at = [
         195 - o * (mix(44, 18) + 12 * far + 5 * S(t * 0.2)), cy - o * (14 + 86 * far + 14 * S(t * 0.12)), mix(112, 135) * (1 + 0.03 * up), 0,
         195 + o * (mix(42, 12) + 8 * far + 5 * S(t * 0.17 + 1)), cy + o * (18 + 90 * far + 14 * S(t * 0.12)), mix(106, 127) * (1 - 0.03 * up), 0,
-        195 + mix(3, 16) * S(t * 0.14), cy + mix(3, 18) * S(t * 0.11 + 1), mix(116, 151) * (1 + 0.015 * S(t * 0.63 + 1)), 0]);
+        195 + mix(3, 16) * S(t * 0.14), cy + mix(3, 18) * S(t * 0.11 + 1), mix(116, 151) * (1 + 0.015 * S(t * 0.63 + 1)), 0];
       const f = mix(0.01, 0.07);
-      set('form', '4fv', [
+      const form = [
         0.86 + 0.05 * m * S(t * 0.19), 1.16 - 0.05 * m * S(t * 0.19), 0.42 + 0.2 * m * S(t * 0.13), 0,
         1.1 + 0.06 * m * S(t * 0.16 + 2), 0.92 - 0.05 * m * S(t * 0.16 + 2), -0.2 + 0.24 * m * S(t * 0.11 + 1), 0,
-        0.9 + f * S(t * 0.15 + 4), 1.12 - f * S(t * 0.15 + 4), mix(0.05, 0.3) * S(t * 0.12 + 3), 0]);
-      set('wave', '4fv', [
+        0.9 + f * S(t * 0.15 + 4), 1.12 - f * S(t * 0.15 + 4), mix(0.05, 0.3) * S(t * 0.12 + 3), 0];
+      const wave = [
         0.05 + 0.035 * m * S(t * 0.23), 0.055 + 0.035 * m * S(t * 0.17 + 1), 0.018 * m * S(t * 0.29), 0.5 + 0.5 * S(t * 0.1),
         0.035 + 0.035 * m * S(t * 0.21 + 3), 0.05 + 0.025 * m * S(t * 0.15 + 2), 0.02 * m * S(t * 0.27 + 1), 3.6 + 0.6 * S(t * 0.09 + 2),
-        0.02 + mix(0.018, 0.048) * S(t * 0.18 + 2), 0.035 + mix(0.015, 0.048) * S(t * 0.14), 0.014 * S(t * 0.25 + 2), 2 + 0.4 * S(t * 0.08)]);
+        0.02 + mix(0.018, 0.048) * S(t * 0.18 + 2), 0.035 + mix(0.015, 0.048) * S(t * 0.14), 0.014 * S(t * 0.25 + 2), 2 + 0.4 * S(t * 0.08)];
+      // Where the pebbles are when the time is up. They keep a little of their drift, so they still look alive.
+      const x = 195 + 3 * S(t * 0.14), y = 385 + 5 * S(t * 0.11 + 1), tilt = 0.16 + 0.05 * S(t * 0.12), turn = 1.4 + 0.3 * S(t * 0.08);
+      const goal = {
+        at: [x - 6 + 2 * S(t * 0.2), y - 9 + 3 * S(t * 0.12), 137 * (1 + 0.02 * up), 0, x + 6 + 2 * S(t * 0.17 + 1), y + 9 + 3 * S(t * 0.13 + 2), 137 * (1 - 0.02 * up), 0, x, y, 141, 0],
+        form: [0.9, 1.11, tilt + 0.05, 0, 0.92, 1.09, tilt - 0.05, 0, 0.91, 1.1, tilt, 0],
+        wave: [0.035, 0.045, 0.012, turn + 0.12, 0.035, 0.045, 0.012, turn - 0.12, 0.03, 0.042, 0.012, turn],
+      };
+      const gather = (a, b) => a.map((v, n) => v + (b[n] - v) * near * e);
+      set('at', '4fv', gather(at, goal.at)); set('form', '4fv', gather(form, goal.form)); set('wave', '4fv', gather(wave, goal.wave));
       set('dir', '2fv', [-0.77 + 0.12 * S(t * 0.13), -0.64, 0.77, 0.64 + 0.12 * S(t * 0.11), 0.31, 0.95]);
       g.drawArrays(g.TRIANGLES, 0, 3);
     },
